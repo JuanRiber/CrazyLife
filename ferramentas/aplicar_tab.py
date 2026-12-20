@@ -38,6 +38,7 @@ RITMO = 0.75       # sem a altura confirmada, o trecho vale se esta parte das no
 ECO = 0.15         # s: ataque forte a menos disso de uma nota escrita é eco dela (slide, vibrato), não nota nova
 LONGE = 0.11       # s: segunda chance, só para ataque forte que ficou sem nota
 PASSO = 0.005
+FOLGA = 0.02       # s: o quanto a nota encaixada pode sair do ritmo escrito, depois de descontado o desvio do trecho
 
 
 def expandir(n, flags):
@@ -440,6 +441,35 @@ def encaixar(notas, cand_t, cand_s):
     return np.array(achou)
 
 
+def regular(notas, achou, folga=FOLGA, janela=1.0):
+    """Tira o ritmo irregular do encaixe. O ataque achado no som fica até 50 ms (110 na segunda chance) do
+    momento escrito, para um lado ou para o outro: em Slow Ride, 25% dos intervalos entre notas vizinhas saíam
+    mais de 30 ms fora do escrito, e colcheias iguais apareciam desiguais na pista (o Perfeito tem 45 ms).
+    Testado e descartado em 20/12/2026: a causa não é o estalo e o grave da mesma nota virarem dois ataques
+    (ficar só com um ou só com o outro não melhora a medida). Aqui o desvio que o trecho inteiro tem em relação
+    ao escrito continua valendo (mediana das notas a até 1 s: é o baixo tocando adiantado ou atrasado, ou o
+    compasso mal alinhado), e cada nota só pode ficar a até FOLGA desse desvio. Devolve quantas mudaram e o
+    desvio-padrão do intervalo entre vizinhas (tocado - escrito), antes e depois, em ms."""
+    pre = np.array([n[0] for n in notas])
+    enc = np.array([n[4] for n in notas])
+    r = enc - pre
+    ok = np.asarray(achou, bool)
+    novo = enc.copy()
+    for i in np.flatnonzero(ok):
+        a, b = bisect.bisect_left(pre, pre[i] - janela), bisect.bisect_right(pre, pre[i] + janela)
+        viz = r[a:b][ok[a:b]]
+        base = float(np.median(viz))
+        novo[i] = pre[i] + base + min(folga, max(-folga, r[i] - base))
+    for i in range(1, len(novo)):      # nunca troca a ordem
+        novo[i] = max(novo[i], novo[i - 1] + 0.001)
+    perto = np.diff(pre) < 0.6
+    dp = lambda t: float((np.diff(t) - np.diff(pre))[perto].std() * 1000) if perto.any() else 0.0
+    antes, depois = dp(enc), dp(novo)
+    for n, t in zip(notas, novo):
+        n[4] = float(t)
+    return int((np.abs(novo - enc) > 0.001).sum()), antes, depois
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     medir = "--medir" in sys.argv
@@ -478,6 +508,8 @@ def main():
     Ds = ajuste_local(notas, env, pc, n_ms)
     notas = [n for n in notas if 0 <= n[0] < J["duracao"]]
     achou = encaixar(notas, cand_t, cand_s)
+    mudou, dp0, dp1 = regular(notas, achou)
+    print(f"  ritmo: {mudou} notas trazidas para até {FOLGA * 1000:.0f} ms do escrito; intervalo entre vizinhas (tocado - escrito) de {dp0:.0f} para {dp1:.0f} ms de desvio-padrão")
     print(f"{nome}: faixa {faixa} ({tab['tracks'][faixa]['name']}), {len(notas)} notas na tablatura")
     print(f"  alinhamento: {100 * parte:.0f}% dos trechos na mesma reta; nosso áudio começa {b0:+.2f} s e anda "
           f"{100 * a1:+.2f}% em relação à gravação da tablatura; ajuste por compasso de {Ds.min() * 1000:+.0f} a {Ds.max() * 1000:+.0f} ms")

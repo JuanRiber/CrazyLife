@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import signal
 import subprocess
@@ -202,3 +203,85 @@ def test_servidor_de_verdade(preparo):
         if srv.poll() is None:
             srv.kill()
             srv.wait()
+
+
+# ---------------------------------------------------------------- recordes num arquivo
+
+def test_junta_ficando_com_o_melhor():
+    a = {"m": {"gtr:2": {"a": 0.9, "s": 1000, "d": 0, "q": 50}}}
+    b = {"m": {"gtr:2": {"a": 0.8, "s": 2000, "d": 0, "q": 40, "fc": 1}, "bass:1": {"a": 0.5, "s": 1, "d": 0, "q": 3}},
+         "n": {"gtr:0": {"a": 1, "s": 5, "d": 0, "q": 9}}}
+    j = S.juntar_recordes(a, b)
+    assert j["m"]["gtr:2"] == {"a": 0.9, "s": 2000, "d": 0, "q": 50, "fc": 1}
+    assert j["m"]["bass:1"]["a"] == 0.5 and j["n"]["gtr:0"]["q"] == 9
+    assert S.juntar_recordes(b, a) == j                     # tanto faz a ordem
+    assert a["m"]["gtr:2"]["s"] == 1000                     # não mexe no que recebeu
+
+
+def test_limpa_o_que_nao_e_recorde():
+    sujo = {"m": {"gtr:2": {"a": 0.9, "s": "muito", "x": 1, "q": -3, "d": True}, "lixo": 7}, "n": [1], 3: {}}
+    assert S.limpar_recordes(sujo) == {"m": {"gtr:2": {"a": 0.9}}}
+    assert S.limpar_recordes([1, 2]) == {}
+
+
+def test_guarda_no_arquivo_e_nao_perde_o_que_ja_tinha(tmp_path):
+    assert S.ler_recordes(tmp_path) == {}
+    S.guardar_recordes(tmp_path, {"m": {"gtr:2": {"a": 0.9, "s": 1000, "d": 0, "q": 50}}})
+    # outro navegador, com menos coisa e um recorde pior: o arquivo fica com o melhor dos dois
+    junto = S.guardar_recordes(tmp_path, {"m": {"gtr:2": {"a": 0.4, "s": 10, "d": 0, "q": 5}},
+                                          "n": {"bass:0": {"a": 0.7, "s": 3, "d": 0, "q": 8}}})
+    assert junto["m"]["gtr:2"]["a"] == 0.9 and "n" in junto
+    assert S.ler_recordes(tmp_path) == junto
+    assert json.loads((tmp_path / "recordes.json").read_text())["versao"] == 1
+    S.guardar_recordes(tmp_path, {})                        # navegador zerado não apaga o arquivo
+    assert S.ler_recordes(tmp_path) == junto
+    (tmp_path / "recordes.json").write_text("{quebrado")    # arquivo estragado: recomeça em vez de travar
+    assert S.guardar_recordes(tmp_path, {"m": {"gtr:2": {"a": 0.5}}}) == {"m": {"gtr:2": {"a": 0.5}}}
+    assert not [p for p in tmp_path.iterdir() if p.name.endswith(".tmp")]
+
+
+def test_recordes_pelo_servidor(tmp_path):
+    jogo = _jogo(tmp_path / "jogo")
+    codigo = ("import sys; import importlib.util as u; from pathlib import Path;"
+              f"s=u.spec_from_file_location('s', {str(RAIZ.parent / 'ferramentas' / 'servidor_jogo.py')!r});"
+              "m=u.module_from_spec(s); s.loader.exec_module(m);"
+              f"sys.exit(m.servir(18766, Path({str(jogo)!r})))")
+    srv = subprocess.Popen(["/usr/bin/python3", "-c", codigo])
+
+    def manda(corpo: bytes, caminho: str = "/recordes", origem: str | None = None):
+        req = urllib.request.Request(f"http://127.0.0.1:18766{caminho}", data=corpo, method="POST")
+        if origem:
+            req.add_header("Origin", origem)
+        try:
+            r = urllib.request.urlopen(req, timeout=5)
+            return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, None
+
+    try:
+        for _ in range(100):
+            try:
+                urllib.request.urlopen("http://127.0.0.1:18766/preparar.py", timeout=1)
+                break
+            except OSError:
+                time.sleep(0.05)
+        um = {"m": {"gtr:2": {"a": 0.9, "s": 1000, "d": 0, "q": 50}}}
+        assert manda(json.dumps(um).encode(), origem="http://evil.example")[0] == 403
+        assert not (jogo / "recordes.json").exists()
+        assert manda(json.dumps(um).encode()) == (200, um)
+        assert manda(b"nao e json")[0] == 400
+        try:                                                # grande demais: recusa, às vezes antes de ler tudo
+            assert manda(b"x" * 2_100_000)[0] == 413
+        except urllib.error.URLError:
+            pass
+        assert S.ler_recordes(jogo) == um
+        st, junto = manda(json.dumps({"m": {"gtr:2": {"a": 0.2, "s": 5000}}}).encode())
+        assert st == 200 and junto["m"]["gtr:2"] == {"a": 0.9, "s": 5000, "d": 0, "q": 50}
+        r = urllib.request.urlopen("http://127.0.0.1:18766/recordes.json", timeout=5)   # é assim que o jogo lê
+        assert r.headers["Cache-Control"] == "no-store"
+        assert json.loads(r.read())["recordes"] == junto
+        assert manda(b"", "/recordes?apagar=1") == (200, {})
+        assert S.ler_recordes(jogo) == {}
+    finally:
+        srv.terminate()
+        srv.wait(timeout=10)

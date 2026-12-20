@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Servidor do jogo: entrega os arquivos e pausa o preparo de músicas enquanto há show.
+"""Servidor do jogo: entrega os arquivos, pausa o preparo de músicas enquanto há show e guarda os recordes num arquivo.
 
     /usr/bin/python3 ferramentas/servidor_jogo.py [porta]     (quem abre é o jogar.command)
     /usr/bin/python3 ferramentas/servidor_jogo.py --soltar    solta um preparo que tenha ficado congelado
@@ -13,15 +13,22 @@ travado), o preparo é solto sozinho. Ao abrir e ao fechar, o servidor solta tud
 Enquanto há show existe o arquivo .preparo-em-pausa na pasta do jogo, renovado a cada volta: a fila do
 DOWNloader lê esse arquivo para dizer "Em pausa: tem show rodando".
 
+Recordes: o jogo guarda os recordes no navegador, e eles somem se os dados do navegador forem apagados. Por isso
+ele também manda os recordes para cá (POST /recordes, em JSON), e o servidor junta com o que já está em
+recordes.json, na pasta do jogo, ficando com o melhor de cada número. Ao abrir, o jogo lê esse arquivo e junta
+com os do navegador. POST /recordes?apagar=1 esvazia o arquivo (botão "Apagar recordes").
+
 Só usa a biblioteca padrão e roda no Python do macOS (3.9).
 """
 from __future__ import annotations
 
 import functools
+import json
 import os
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -162,6 +169,87 @@ class Pausa:
             parar.wait(0.25)
 
 
+# ---------------------------------------------------------------- recordes
+
+RECORDES = "recordes.json"
+RECORDES_MAXIMO = 2_000_000     # bytes: um pedido maior que isso não é do jogo
+_NUMEROS = ("a", "s", "d", "q")  # maior acerto, pontos na Banda, pontos de duelo, maior sequência
+_trava_recordes = threading.Lock()
+
+
+def limpar_recordes(dado) -> dict:
+    """Só o que tem a forma dos recordes do jogo: {música: {"instrumento:dificuldade": {a, s, d, q, fc}}}."""
+    limpo: dict = {}
+    if not isinstance(dado, dict):
+        return limpo
+    for musica, recs in dado.items():
+        if not isinstance(musica, str) or not isinstance(recs, dict):
+            continue
+        for chave, r in recs.items():
+            if not isinstance(chave, str) or not isinstance(r, dict):
+                continue
+            n = {k: r[k] for k in _NUMEROS
+                 if isinstance(r.get(k), (int, float)) and not isinstance(r.get(k), bool) and 0 <= r[k] < 1e12}
+            if r.get("fc"):
+                n["fc"] = 1
+            if n:
+                limpo.setdefault(musica[:300], {})[chave[:40]] = n
+    return limpo
+
+
+def juntar_recordes(a: dict, b: dict) -> dict:
+    """O melhor de cada número, dos dois lados (a mesma regra do jogo)."""
+    junto = {m: {k: dict(r) for k, r in recs.items()} for m, recs in a.items()}
+    for musica, recs in b.items():
+        for chave, r in recs.items():
+            o = junto.setdefault(musica, {}).setdefault(chave, {})
+            for k in _NUMEROS:
+                if k in r or k in o:
+                    o[k] = max(o.get(k, 0), r.get(k, 0))
+            if r.get("fc") or o.get("fc"):
+                o["fc"] = 1
+    return junto
+
+
+def ler_recordes(jogo: Path) -> dict:
+    try:
+        dado = json.loads((jogo / RECORDES).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return limpar_recordes(dado.get("recordes") if isinstance(dado, dict) else None)
+
+
+def gravar_recordes(jogo: Path, recordes: dict) -> None:
+    """Grava inteiro ou não grava: escreve ao lado e troca no fim."""
+    texto = json.dumps({"versao": 1, "recordes": recordes}, ensure_ascii=False, indent=1, sort_keys=True) + "\n"
+    fd, tmp = tempfile.mkstemp(dir=str(jogo), prefix=".recordes-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(texto)
+        os.replace(tmp, jogo / RECORDES)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def guardar_recordes(jogo: Path, novos) -> dict:
+    """Junta os recordes que chegaram com os do arquivo, grava se mudou e devolve o resultado."""
+    with _trava_recordes:
+        antes = ler_recordes(jogo)
+        junto = juntar_recordes(antes, limpar_recordes(novos))
+        if junto != antes or not (jogo / RECORDES).exists():
+            gravar_recordes(jogo, junto)
+        return junto
+
+
+def apagar_recordes(jogo: Path) -> None:
+    with _trava_recordes:
+        gravar_recordes(jogo, {})
+
+
 # ---------------------------------------------------------------- servidor
 
 class Pedido(SimpleHTTPRequestHandler):
@@ -170,15 +258,54 @@ class Pedido(SimpleHTTPRequestHandler):
     def log_message(self, *a):   # silencioso, como era com o http.server mandado para /dev/null
         pass
 
+    def end_headers(self):
+        # o arquivo dos recordes muda a cada show: o navegador não pode guardar uma cópia velha
+        if self.path.split("?")[0] == "/" + RECORDES:
+            self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def _recordes(self):
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if n < 0 or n > RECORDES_MAXIMO:
+            self.send_error(413)
+            return
+        jogo = Path(self.directory)
+        try:
+            if "apagar=1" in self.path.partition("?")[2].split("&"):
+                self.rfile.read(n)
+                apagar_recordes(jogo)
+                junto = {}
+            else:
+                junto = guardar_recordes(jogo, json.loads(self.rfile.read(n) or b"{}"))
+        except ValueError:
+            self.send_error(400)
+            return
+        except OSError:
+            self.send_error(500)
+            return
+        corpo = json.dumps(junto, ensure_ascii=False).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(corpo)))
+        self.end_headers()
+        self.wfile.write(corpo)
+
     def do_POST(self):
-        if self.path.split("?")[0] != "/show":
+        caminho = self.path.split("?")[0]
+        if caminho not in ("/show", "/recordes"):
             self.send_error(404)
             return
-        # só a própria página do jogo avisa: outra página aberta no navegador não manda no preparo
+        # só a própria página do jogo manda: outra página aberta no navegador não mexe no preparo nem nos recordes
         origem = self.headers.get("Origin")
         porta = self.server.server_address[1]
         if origem and origem not in (f"http://localhost:{porta}", f"http://127.0.0.1:{porta}"):
             self.send_error(403)
+            return
+        if caminho == "/recordes":
+            self._recordes()
             return
         try:
             n = min(int(self.headers.get("Content-Length") or 0), 16)

@@ -106,7 +106,11 @@ O jogo guarda o melhor resultado de cada música, por instrumento e dificuldade:
 - Com a música escolhida, o cartão do seu instrumento mostra o seu alvo naquela dificuldade.
 - A tela final avisa "Recorde novo!" e mostra o valor anterior.
 - Só conta show que chegou ao fim. "Usar minha música" não guarda recorde.
-- Os recordes ficam no navegador deste computador (some se os dados do navegador forem apagados). Para zerar: **Controles e ajustes**, botão **Apagar recordes**.
+- Os recordes ficam no navegador e, desde 20/12/2026, também no arquivo `recordes.json`, na pasta do jogo. Assim eles não somem se os dados do navegador forem apagados, e valem em outro navegador neste computador.
+- Como funciona: a cada show que termina, o jogo manda os recordes ao servidor do jogo (`ferramentas/servidor_jogo.py`), que junta com os do arquivo e fica com o melhor de cada número. Ao abrir, o jogo lê o arquivo e junta com os do navegador. Na primeira vez, os recordes que já estavam no navegador vão para o arquivo sozinhos. Só vale abrindo o jogo pelo `jogar.command`.
+- O arquivo entra nas gravações do git, como os outros. Para levar os recordes a outro computador, copie o `recordes.json` para a pasta do jogo de lá.
+- Para zerar: **Controles e ajustes**, botão **Apagar recordes**, que limpa o navegador e o arquivo. Outro navegador que ainda tenha os recordes antigos devolve os dele ao arquivo quando abrir o jogo.
+- Testado: as regras de juntar e o servidor em `baixador/testes/test_pausa_no_show.py`; no jogo aberto, um recorde posto no navegador foi para o arquivo e, com o navegador zerado, voltou do arquivo para o cartão da música. Só as favoritas e os ajustes continuam só no navegador.
 
 ### Adiantado ou atrasado
 
@@ -362,7 +366,8 @@ As cópias antigas do jogo (`index.antes-*.html`, `jogar.antes-*.command` e `pre
 ## Pastas
 
 - `index.html`: o jogo
-- `ferramentas/servidor_jogo.py`: o servidor do jogo, que pausa o preparo durante o show
+- `ferramentas/servidor_jogo.py`: o servidor do jogo, que pausa o preparo durante o show e guarda os recordes
+- `recordes.json`: os recordes (aparece depois do primeiro show ou da primeira vez que o jogo abre com recordes no navegador)
 - `musicas/lista.antes-melhorias.json`: a lista de músicas antes das melhorias de 13/12/2026 (as cópias antigas do jogo estão no git: veja "Histórico (git)")
 - `docs/`: o desenho dessas melhorias
 - `preparar.py`: o preparo das músicas

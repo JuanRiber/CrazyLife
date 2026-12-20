@@ -293,7 +293,7 @@ details p{margin:6px 0 10px}
   <p>Se você acerta sempre um pouco atrasado, aumente o atraso do som. Se as notas cruzam a linha depois do som, aumente o atraso da tela. O jeito mais fácil é medir: <button class="ghost" id="calib">Calibrar som e tela</button></p>
   <label class="chk"><input type="checkbox" id="somint"> Abrir a música inteira na memória (jeito antigo)</label>
   <p>Desligado, o jogo abre o som aos poucos e usa bem menos memória (numa música de 4 minutos, cerca de 240 MB em vez de 630 MB), o que ajuda num computador com pouca memória. Ligue só se ouvir alguma falha no som.</p>
-  <p>Os recordes ficam guardados neste navegador. <button class="ghost" id="delrec">Apagar recordes</button></p>
+  <p>Os recordes ficam guardados neste navegador e no arquivo recordes.json, na pasta do jogo (abrindo pelo jogar.command). <button class="ghost" id="delrec">Apagar recordes</button></p>
   <div class="maps" id="maps">
    <h4>Teclas e botões</h4>
    <p>Todo mundo começa no padrão. Para jogar com outras teclas ou outros botões, clique em Personalizar e aperte, uma de cada vez, as cinco pistas (da esquerda para a direita) e o poder. Fica guardado neste navegador, e dá para voltar ao padrão quando quiser. Esc pausa e Start pausa no controle: esses não mudam.</p>
@@ -1141,7 +1141,19 @@ const mmss=s=>Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
 // O recorde é da casa: não tem nome de pessoa.
 let REC={};try{REC=JSON.parse(localStorage.getItem('qe-recordes'))||{}}catch{}
 if(typeof REC!=='object'||Array.isArray(REC))REC={};
-const saveRec=()=>{try{localStorage.setItem('qe-recordes',JSON.stringify(REC))}catch{}};
+// Os recordes também ficam num arquivo, recordes.json, na pasta do jogo: o navegador perde tudo se os dados dele forem apagados.
+// Quem grava é o servidor do jogo (ferramentas/servidor_jogo.py, aberto pelo jogar.command): o jogo manda os recordes a cada show
+// e o servidor junta com os do arquivo, ficando com o melhor de cada número. Ao abrir, o jogo lê o arquivo e junta com os do
+// navegador (recJunta, a mesma regra). Com outro servidor (o dos testes), nada disso acontece e fica só o navegador.
+const RECARQ=location.protocol==='http:';
+const recManda=()=>{if(RECARQ)try{fetch('/recordes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(REC),keepalive:true}).catch(()=>{})}catch(_){}};
+const saveRec=()=>{try{localStorage.setItem('qe-recordes',JSON.stringify(REC))}catch{}recManda()};
+// Junta em REC os recordes de fora (do arquivo): o melhor de cada número. Devolve [algo novo entrou em REC, REC tem algo que o de fora não tem].
+function recJunta(fora){let veio=false,falta=false;if(!fora||typeof fora!=='object'||Array.isArray(fora))return[false,Object.keys(REC).length>0];
+ for(const m in fora){const F=fora[m];if(!F||typeof F!=='object')continue;for(const k in F){const f=F[k];if(!f||typeof f!=='object')continue;
+   const o=(REC[m]=REC[m]||{})[k]=REC[m][k]||{};for(const c of['a','s','d','q']){const v=+f[c]||0;if(v>(o[c]||0)){o[c]=v;veio=true}}if(f.fc&&!o.fc){o.fc=1;veio=true}}}
+ for(const m in REC)for(const k in REC[m]){const o=REC[m][k],f=(fora[m]||{})[k];if(!f||['a','s','d','q'].some(c=>(o[c]||0)>(+f[c]||0))||(o.fc&&!f.fc))falta=true}
+ return[veio,falta]}
 const starsOf=a=>a>=.95?5:a>=.85?4:a>=.7?3:a>=.5?2:1,starTxt=n=>'★'.repeat(n)+'☆'.repeat(5-n),pct=a=>Math.round(a*100)+'%';
 const recKeyOf=idx=>idx>=PI0?(PREP[idx-PI0]?PREP[idx-PI0].m.pasta:null):idx===CI?null:'demo:'+idx;
 // Junta o resultado de um show (r: {a, pts, q}) ao recorde antigo. Acerto e pontos são guardados separados: podem vir de shows diferentes.
@@ -1372,7 +1384,11 @@ $('#songs').onclick=e=>{const f=e.target.closest('.fav');
  if(s===CI){if(custState.endsWith('%')||custState.startsWith('Lendo'))return;if(!CUSTOM||songIdx===CI){$('#file').click();return}}
  songIdx=s;renderSongs();renderCards()};
 $('#start').onclick=go;
-$('#delrec').onclick=()=>{if(!confirm('Apagar todos os recordes guardados neste navegador?'))return;REC={};try{localStorage.removeItem('qe-recordes')}catch{}renderSongs();renderCards();hint('Recordes apagados.')};
+$('#delrec').onclick=()=>{if(!confirm('Apagar todos os recordes guardados neste navegador e no arquivo recordes.json?'))return;REC={};try{localStorage.removeItem('qe-recordes')}catch{}
+ if(RECARQ)fetch('/recordes?apagar=1',{method:'POST'}).catch(()=>{});renderSongs();renderCards();hint('Recordes apagados.')};
+// Ao abrir: lê o arquivo dos recordes e junta com os do navegador. O que só o navegador tinha vai para o arquivo.
+if(RECARQ)fetch('recordes.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{const[veio,falta]=recJunta(j&&j.recordes);
+ if(veio){try{localStorage.setItem('qe-recordes',JSON.stringify(REC))}catch{}if(state==='lobby'){renderSongs();renderCards()}}if(falta||(!j&&Object.keys(REC).length))recManda()});
 $('#nspd').value=String(NSPD);$('#nspd').onchange=e=>{NSPD=+e.target.value||1;try{localStorage.setItem('qe-velocidade',NSPD)}catch{}};
 $('#marc').checked=MARC;$('#marc').onchange=e=>{MARC=e.target.checked;try{localStorage.setItem('qe-marcador',MARC?'1':'0')}catch{}};
 // A música que já estava carregada foi aberta do outro jeito: solta e carrega de novo.

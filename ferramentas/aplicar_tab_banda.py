@@ -426,6 +426,7 @@ def main():
         igual = troca = nova = sem = 0
         sem_l = {}
         novas = []
+        pares = []      # (momento escrito, batida do automático que casou com ele)
         for t, l, ef, nv in hits:
             a, b = bisect.bisect_left(at, t - A.SNAP), bisect.bisect_right(at, t + A.SNAP)
             ks = [k for k in range(a, b) if k not in usados and saida[k][1] == l]
@@ -434,6 +435,7 @@ def main():
                 usados.add(k)
                 efk[k] = ef
                 nvk[k] = nv
+                pares.append((t, k))
                 igual += 1
                 continue
             a2, b2 = bisect.bisect_left(at, t - A.LONGE), bisect.bisect_right(at, t + A.LONGE)
@@ -443,6 +445,7 @@ def main():
                 usados.add(k)
                 efk[k] = ef
                 nvk[k] = nv
+                pares.append((t, k))
                 igual += 1
                 continue
             ks = [k for k in range(a, b) if k not in usados and abs(at[k] - t) <= 0.035
@@ -454,17 +457,48 @@ def main():
                 saida[k][1] = l
                 efk[k] = ef
                 nvk[k] = nv
+                pares.append((t, k))
                 troca += 1
                 continue
             if len(to) and np.min(np.abs(to - t)) <= 0.04:
                 tn = float(to[int(np.argmin(np.abs(to - t)))])
                 if not any(abs(n["t"] - tn) < 0.03 and n["l"] == l for n in novas[-6:]):
-                    novas.append({"t": tn, "s": 0.6, "l": l, "fx": ef, "nt": nv})
+                    novas.append({"t": tn, "t0": tn, "te": t, "s": 0.6, "l": l, "fx": ef, "nt": nv})
                     nova += 1
                 continue
             sem += 1
             sem_l[l] = sem_l.get(l, 0) + 1
         sobra = sum(1 for k, n in enumerate(saida) if k not in usados and ok_m[compasso_de(n[0])])
+        confirmadas = [[round(float(at[k]), 3), saida[k][1]] for _, k in pares]      # antes de mexer no momento e na ordem
+        # Ritmo regular, como no baixo e na guitarra: a batida que casou com a tablatura fica a até FOLGA do ritmo
+        # escrito (descontado o desvio de quem está em volta, que é do alinhamento), e as peças escritas juntas
+        # saem juntas. Em Slow Ride, 13% das batidas escritas juntas estavam a mais de 30 ms uma da outra no som.
+        def espalhadas():
+            g = {}
+            for t, k in pares:
+                g.setdefault(round(t, 4), []).append(saida[k][0])
+            sp = np.array([max(v) - min(v) for v in g.values() if len(v) > 1])
+            return 100 * float(np.mean(sp > 0.03)) if len(sp) else 0.0
+        if pares:
+            pt = np.array([t for t, _ in pares])
+            dv = np.array([at[k] for _, k in pares]) - pt
+            med = np.array([np.median(dv[max(0, bisect.bisect_left(pt, x - 1.0)):bisect.bisect_right(pt, x + 1.0)]) for x in pt])
+            res = dv - med
+            alvo = pt + med + np.clip(res, -A.FOLGA, A.FOLGA)
+            antes_sp = espalhadas()
+            grupo = {}
+            for (t, k), x in zip(pares, alvo):
+                grupo.setdefault(round(t, 4), []).append(x)
+            mudou = 0
+            for (t, k), x in zip(pares, alvo):
+                novo = round(float(np.mean(grupo[round(t, 4)])), 3)
+                mudou += int(abs(novo - saida[k][0]) > 0.0015)
+                saida[k][0] = novo
+            for n in novas:      # a batida nova que cai junto de uma escrita no mesmo instante sai com ela
+                if round(n["te"], 4) in grupo:
+                    n["t"] = round(float(np.mean(grupo[round(n["te"], 4)])), 3)
+            print(f"  bateria, ritmo: {mudou} de {len(pares)} batidas acertadas; fora do ritmo escrito por mais de {A.FOLGA * 1000:.0f} ms: {100 * np.mean(np.abs(res) > A.FOLGA):.0f}% -> 0%; "
+                  f"peças escritas juntas a mais de 30 ms uma da outra: {antes_sp:.0f}% -> {espalhadas():.0f}%")
         print(f"  bateria: {len(hits)} batidas na tablatura; {igual} iguais ao automático, {troca} com a peça corrigida, {nova} novas (com ataque no som), "
               f"{sem} sem ataque no som (ficaram de fora; por pista {dict(sorted(sem_l.items()))}); automático tem {sobra} batidas que a tablatura não tem (ficam)")
         if not medir and len(hits) and (igual + troca) >= 0.5 * len(hits):
@@ -494,11 +528,22 @@ def main():
                 limpa.append(n)
             if "drums" not in G:
                 G["drums"] = auto
+            # o que a tablatura confirmou, no momento em que soa (antes do ritmo regular): gabarito de bateria_modelo.py
+            G["drums_tab"] = sorted(confirmadas + [[round(n["t0"], 3), n["l"]] for n in novas])
             juntos = T.chimbal_junto(limpa)      # chimbal junto com bumbo ou caixa: no Fácil e no Médio ficam o bumbo ou a caixa
             J["chimbal_junto"] = True
             print(f"  {juntos} chimbais junto com bumbo ou caixa foram para o Difícil")
             J["notas"][3] = limpa
             feito["bateria"] = tab.get("fonte", "")
+            # onde a tablatura da bateria valeu, em segundos (serve de gabarito a ferramentas/bateria_modelo.py)
+            tr = []
+            for m in range(n_ms):
+                if ok_m[m] and m < len(dt["measures"]) and dt["measures"][m]["len"]:
+                    if tr and abs(tr[-1][1] - Sal[m]) < 1e-6:
+                        tr[-1][1] = Sal[m + 1]
+                    else:
+                        tr.append([Sal[m], Sal[m + 1]])
+            feito["bateria_trechos"] = [[round(max(0.0, x), 2), round(y, 2)] for x, y in tr if y > 0]
             print(f"    gravado: bateria {len(auto)} -> {len(limpa)} batidas, fantasmas {sum(1 for n in limpa if len(n) > 6 and n[6] & 1)}, acentos {sum(1 for n in limpa if len(n) > 6 and n[6] & 2)}")
         elif not medir:
             print("    NÃO gravado: a bateria da tablatura não bate bem com esta gravação.")

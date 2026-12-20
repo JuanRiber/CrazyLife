@@ -232,7 +232,7 @@ def test_guarda_no_arquivo_e_nao_perde_o_que_ja_tinha(tmp_path):
                                           "n": {"bass:0": {"a": 0.7, "s": 3, "d": 0, "q": 8}}})
     assert junto["m"]["gtr:2"]["a"] == 0.9 and "n" in junto
     assert S.ler_recordes(tmp_path) == junto
-    assert json.loads((tmp_path / "recordes.json").read_text())["versao"] == 1
+    assert json.loads((tmp_path / "recordes.json").read_text())["versao"] == 2
     S.guardar_recordes(tmp_path, {})                        # navegador zerado não apaga o arquivo
     assert S.ler_recordes(tmp_path) == junto
     (tmp_path / "recordes.json").write_text("{quebrado")    # arquivo estragado: recomeça em vez de travar
@@ -285,3 +285,55 @@ def test_recordes_pelo_servidor(tmp_path):
     finally:
         srv.terminate()
         srv.wait(timeout=10)
+
+
+# ---------------------------------------------------------------- perfis com nome
+
+def _env(**k):
+    return {"versao": 2, **k}
+
+
+def test_nome_do_recorde_da_casa_acompanha_o_maior_acerto():
+    bela = {"m": {"gtr:1": {"a": 0.8, "s": 10, "por": "Bela"}}}
+    juan = {"m": {"gtr:1": {"a": 0.9, "s": 5, "por": "Juan"}}}
+    j = S.juntar_recordes(bela, juan)["m"]["gtr:1"]
+    assert j["por"] == "Juan" and j["a"] == 0.9 and j["s"] == 10      # o nome vai com o acerto; os pontos, com o maior
+    assert S.juntar_recordes(juan, bela)["m"]["gtr:1"]["por"] == "Juan"
+    convidado = {"m": {"gtr:1": {"a": 0.95}}}                  # quem passa sem nome tira o nome antigo
+    assert "por" not in S.juntar_recordes(juan, convidado)["m"]["gtr:1"]
+    assert S.juntar_recordes(convidado, juan)["m"]["gtr:1"].get("por") is None
+
+
+def test_pessoas_no_arquivo(tmp_path):
+    um = {"m": {"gtr:1": {"a": 0.8, "s": 10, "d": 0, "q": 4}}}
+    t = S.guardar_tudo(tmp_path, _env(recordes={"m": {"gtr:1": {"a": 0.8, "s": 10, "por": "Bela"}}},
+                                      pessoas={"nomes": ["Bela", " Juan  ", "Bela", 7], "recordes": {"Bela": um}}))
+    assert t["pessoas"]["nomes"] == ["Bela", "Juan"]
+    assert t["pessoas"]["recordes"]["Bela"] == um
+    assert S.ler_tudo(tmp_path) == t
+    # outro show: os recordes da pessoa se juntam, com o melhor de cada número
+    t = S.guardar_tudo(tmp_path, _env(pessoas={"nomes": ["Bela", "Juan"],
+                                               "recordes": {"Bela": {"m": {"gtr:1": {"a": 0.5, "s": 99}}}}}))
+    assert t["pessoas"]["recordes"]["Bela"]["m"]["gtr:1"] == {"a": 0.8, "s": 99, "d": 0, "q": 4}
+    # o jogo de antes dos perfis (sem envelope) continua valendo e não mexe nas pessoas
+    assert S.guardar_recordes(tmp_path, {"n": {"bass:0": {"a": 0.3}}})["n"]["bass:0"]["a"] == 0.3
+    assert S.ler_tudo(tmp_path)["pessoas"]["nomes"] == ["Bela", "Juan"]
+
+
+def test_renomear_e_tirar(tmp_path):
+    S.guardar_tudo(tmp_path, _env(recordes={"m": {"gtr:1": {"a": 0.8, "por": "Bela"}}},
+                                  pessoas={"nomes": ["Bela", "Juan"],
+                                           "recordes": {"Bela": {"m": {"gtr:1": {"a": 0.8}}},
+                                                        "Juan": {"m": {"gtr:1": {"a": 0.6}}}}}))
+    # o jogo já manda os dados com o nome novo, junto com o pedido
+    t = S.guardar_tudo(tmp_path, _env(renomear=["Bela", "Isabela"],
+                                      recordes={"m": {"gtr:1": {"a": 0.8, "por": "Isabela"}}},
+                                      pessoas={"nomes": ["Isabela", "Juan"],
+                                               "recordes": {"Isabela": {"m": {"gtr:1": {"a": 0.8}}}}}))
+    assert t["pessoas"]["nomes"] == ["Isabela", "Juan"]
+    assert sorted(t["pessoas"]["recordes"]) == ["Isabela", "Juan"]
+    assert t["recordes"]["m"]["gtr:1"]["por"] == "Isabela"
+    t = S.guardar_tudo(tmp_path, _env(tirar="Juan", pessoas={"nomes": ["Isabela"], "recordes": {}}))
+    assert t["pessoas"]["nomes"] == ["Isabela"] and list(t["pessoas"]["recordes"]) == ["Isabela"]
+    S.apagar_recordes(tmp_path)                                 # apagar recordes deixa os nomes
+    assert S.ler_tudo(tmp_path) == {"recordes": {}, "pessoas": {"nomes": ["Isabela"], "recordes": {}}}

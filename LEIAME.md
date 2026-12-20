@@ -98,9 +98,25 @@ No Duelo, um lugar vago tem o botão **Pôr rival do jogo**: o próprio jogo toc
 
 No camarim, o botão **Aprender a tocar** abre um tutorial de cerca de 1 minuto, para uma pessoa, no Fácil. São quatro passos: nota, nota longa, frase de estrelas e soltar o poder (no teclado e na bateria, que não têm nota longa, são três). Cada passo repete até dar certo; depois de 2 repetições aparece "Pular este passo", e a pausa (Esc ou Start) também deixa pular. Na primeira vez que o jogo abre, um aviso no alto do camarim oferece o tutorial. Nada do tutorial entra em recorde.
 
+### Quem joga aqui (perfis com nome)
+
+Desde 20/12/2026 cada pessoa pode jogar com o próprio nome.
+
+- **Cadastrar:** em **Controles e ajustes**, "Quem joga aqui": digite o nome e clique em Adicionar (até 12 pessoas, 16 letras). Dá para renomear e tirar; renomear leva junto os recordes da pessoa, e tirar apaga os recordes dela (os da casa continuam).
+- **Escolher no camarim:** o cartão de cada lugar ocupado mostra "Quem toca". Clicar no nome passa para a pessoa seguinte que ainda não está em outro lugar, depois Convidado, e volta. No controle, apertar o analógico (o clique) faz o mesmo. Sem nenhum nome cadastrado, o clique pergunta um nome.
+- **Lembrança:** o jogo guarda o último nome de cada controle e de cada conjunto de teclas, e a pessoa já entra com ele da próxima vez.
+- **Convidado:** quem joga sem nome só conta para o recorde da casa.
+- **Recordes:** cada pessoa tem os próprios, com as mesmas regras. O recorde da casa continua um só e mostra, entre parênteses, quem fez o maior acerto. O cartão do lugar mostra "Seu melhor" e "Da casa"; o cartão da música mostra o nome de quem tem o melhor resultado.
+- **Tela final:** o cartão traz o nome ("Bela · Guitarra"), "Recorde seu!" quando a pessoa passa o próprio recorde e "Você passou o Juan!" quando ela toma o recorde da casa de outra pessoa. O placar da festa também mostra os nomes.
+- **Onde fica:** no navegador (`qe-pessoas` e `qe-recordes-pessoas`) e no `recordes.json`, em "pessoas".
+
+O que ficou de fora: a turnê continua sendo da casa; não há foto, cor nem senha; os recordes de antes dos perfis ficam como recorde da casa, sem nome.
+
+Testado no jogo aberto com duas pessoas de teste: escolher o nome, lembrar o nome ao entrar de novo, primeiro registro, recorde próprio, tomar o recorde da casa, Convidado passando (o nome sai), renomear, tirar e voltar tudo do arquivo com o navegador zerado. Os shows do teste foram encerrados na hora, com os acertos postos à mão, e a troca de nome pelo analógico **não foi testada com um controle de verdade** (nem com Joy-Con pela ponte). O desenho está em `docs/2026-12-20-perfis-com-nome.md`.
+
 ### Recordes e estrelas
 
-O jogo guarda o melhor resultado de cada música, por instrumento e dificuldade: o maior acerto (com as estrelas: 5 a partir de 95%, 4 de 85%, 3 de 70%, 2 de 50%), a maior pontuação e a maior sequência. Os pontos do modo Banda e os pontos de duelo ficam em recordes separados. O recorde é da casa, sem nome de pessoa.
+O jogo guarda o melhor resultado de cada música, por instrumento e dificuldade: o maior acerto (com as estrelas: 5 a partir de 95%, 4 de 85%, 3 de 70%, 2 de 50%), a maior pontuação e a maior sequência. Os pontos do modo Banda e os pontos de duelo ficam em recordes separados. O recorde é da casa; com os perfis (veja "Quem joga aqui"), ele mostra quem fez, e cada pessoa tem também os próprios.
 
 - O cartão de cada música mostra o melhor resultado ("Melhor: ★★★★☆ baixo, Difícil").
 - Com a música escolhida, o cartão do seu instrumento mostra o seu alvo naquela dificuldade.

@@ -122,7 +122,7 @@ h2{font:400 34px/1.1 'New Rocker',Impact,serif;margin:56px 0 16px;background:var
 .song b small{display:block;font:700 13px/1.3 'Barlow Condensed',sans-serif;color:var(--tung);letter-spacing:.06em;text-transform:uppercase}
 .song .rec{grid-column:2;color:var(--tung);font-size:14px;margin-top:5px}
 .song .ins i.tb{height:27px;padding-bottom:3px;border-bottom:2px solid var(--volt)}
-.alvo{margin:0;font:600 15px 'Barlow Condensed',sans-serif;color:var(--tung)}
+.alvo{margin:0;font:600 15px 'Barlow Condensed',sans-serif;color:var(--tung)}.quem{margin:0;font:600 15px 'Barlow Condensed',sans-serif}.quem button{padding:2px 10px;font:inherit}#pesnome{padding:6px 10px;border-radius:8px;border:1px solid #555;background:#1a1a1e;color:inherit;font:inherit;width:12em}
 .tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 14px}
 .tools input[type=search],.tools select{min-height:42px;border-radius:8px;border:0;padding:0 12px;background:#0b0b0d;color:var(--ivory);font:600 17px 'Barlow Condensed',sans-serif;box-shadow:inset 0 0 0 1px #3b3e45}
 .tools input[type=search]{flex:1 1 240px;max-width:420px}.tools label{display:flex;align-items:center;gap:8px;font:600 16px 'Barlow Condensed',sans-serif;color:var(--mute)}
@@ -294,6 +294,12 @@ details p{margin:6px 0 10px}
   <label class="chk"><input type="checkbox" id="somint"> Abrir a música inteira na memória (jeito antigo)</label>
   <p>Desligado, o jogo abre o som aos poucos e usa bem menos memória (numa música de 4 minutos, cerca de 240 MB em vez de 630 MB), o que ajuda num computador com pouca memória. Ligue só se ouvir alguma falha no som.</p>
   <p>Os recordes ficam guardados neste navegador e no arquivo recordes.json, na pasta do jogo (abrindo pelo jogar.command). <button class="ghost" id="delrec">Apagar recordes</button></p>
+  <div class="maps" id="pes">
+   <h4>Quem joga aqui</h4>
+   <p>Cadastre o nome de cada pessoa. No camarim, o cartão do lugar mostra "Quem toca": clique no nome para trocar (no controle, aperte o analógico). Com nome, cada pessoa tem os próprios recordes, e o recorde da casa mostra de quem é. Sem nome, a pessoa joga como Convidado.</p>
+   <div id="peslist"></div>
+   <p><input id="pesnome" maxlength="16" placeholder="Nome" aria-label="Nome da pessoa" autocomplete="off"> <button class="ghost" id="pesadd">Adicionar</button></p>
+  </div>
   <div class="maps" id="maps">
    <h4>Teclas e botões</h4>
    <p>Todo mundo começa no padrão. Para jogar com outras teclas ou outros botões, clique em Personalizar e aperte, uma de cada vez, as cinco pistas (da esquerda para a direita) e o poder. Fica guardado neste navegador, e dá para voltar ao padrão quando quiser. Esc pausa e Start pausa no controle: esses não mudam.</p>
@@ -919,7 +925,9 @@ if(LOB.pads&&lobAt(7)!==7)for(const id in LOB.pads)LOB.pads[id]=lobAt(LOB.pads[i
 if(Array.isArray(LOB.seats))LOB.seats.forEach((v,k)=>{const q=seats[lobAt(k)];if(!q||!v)return;if(v.diff>=0&&v.diff<DIFF.length)q.diff=v.diff|0;if(v.ks>=0&&v.ks<KEYSETS.length)q.ks=v.ks|0});
 if(LOB.duel){duel=true;players=seats}
 function saveLob(){if(TUT||TR)return;const pads={...(LOB.pads||{})};for(const q of seats)if(q.padId&&q.pad!=null)pads[q.padId]=q.s;
- LOB={duel,song:songIdx===CI?LOB.song:recKeyOf(songIdx),seats:seats.map(q=>({diff:q.diff,ks:q.ks})),pads};try{localStorage.setItem('qe-camarim',JSON.stringify(LOB))}catch{}}
+ // o último nome de cada controle e de cada conjunto de teclas; quem escolheu Convidado apaga a lembrança
+ const quem={...(LOB.quem||{})};for(const q of players)if(q.joined&&!q.bot&&q.quemOk){const k=quemKey(q);if(k){if(q.quem)quem[k]=q.quem;else delete quem[k]}}
+ LOB={duel,song:songIdx===CI?LOB.song:recKeyOf(songIdx),seats:seats.map(q=>({diff:q.diff,ks:q.ks})),pads,quem};try{localStorage.setItem('qe-camarim',JSON.stringify(LOB))}catch{}}
 let state='lobby',songIdx=/^demo:[0-9]$/.test(LOB.song||'')&&+LOB.song.slice(5)<SONGS.length?+LOB.song.slice(5):0,C=null,song=null,t0=0,spb=.5,beat0=0,lat=0,evIdx=0,band=[false,false],offset=0,voffset=0;
 // Rival do jogo (só no Duelo): um lugar tocado pelo próprio jogo, para duelar sem outra pessoa. p.bot: 0 ninguém, 1 tranquilo, 2 afiado, 3 fera.
 // Ele acerta uma parte das notas (BOTA), solta os poderes da fila de tempos em tempos e às vezes abafa um ataque. Não entra em recorde nem ganha faixa.
@@ -929,7 +937,7 @@ function botPlay(p,now){const pt=performance.now();
  const e=TF[p.team];if(!e)return;
  if(e.inc){if(e.inc!==p.botInc){p.botInc=e.inc;if(e.q.length&&Math.random()<.15+.15*p.bot)setTimeout(()=>{if(state==='play'&&TF[p.team]===e&&e.inc)usePower(p)},500+Math.random()*600)}}
  else if(e.q.length&&now>p.botNext){p.botNext=now+3+Math.random()*5;usePower(p)}}
-function vacate(p){p.bot=0;p.joined=false;p.kb=false;p.pad=null;p.padKind=null;p.padId=null;p.padLost=null}
+function vacate(p){p.bot=0;p.joined=false;p.kb=false;p.pad=null;p.padKind=null;p.padId=null;p.padLost=null;p.quem=null;p.quemOk=false}
 function setMode(d){if(duel===d)return;duel=d;if(!d)for(const p of seats)if(p.team||p.bot)vacate(p);players=d?seats:seats.slice(0,NI);renderMode();renderCards()}
 const teamSize=t=>players.filter(q=>q.joined&&q.team===t).length;
 // Lugar vago para quem entra agora: no Duelo, no time com menos gente; de preferência um que já esteja com essas teclas.
@@ -1146,14 +1154,43 @@ if(typeof REC!=='object'||Array.isArray(REC))REC={};
 // e o servidor junta com os do arquivo, ficando com o melhor de cada número. Ao abrir, o jogo lê o arquivo e junta com os do
 // navegador (recJunta, a mesma regra). Com outro servidor (o dos testes), nada disso acontece e fica só o navegador.
 const RECARQ=location.protocol==='http:';
-const recManda=()=>{if(RECARQ)try{fetch('/recordes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(REC),keepalive:true}).catch(()=>{})}catch(_){}};
-const saveRec=()=>{try{localStorage.setItem('qe-recordes',JSON.stringify(REC))}catch{}recManda()};
+// Perfis com nome. PES: os nomes de quem joga aqui (qe-pessoas, até PMAX). RECP: os recordes de cada pessoa, {nome: {música: {'instrumento:
+// dificuldade': {a, s, d, q, fc}}}} (qe-recordes-pessoas), com as mesmas regras do recorde da casa. O recorde da casa (REC) continua um só
+// e ganha "por": o nome de quem fez o maior acerto. Quem joga sem nome é Convidado: só conta para o recorde da casa, e sem "por".
+// Cada lugar ocupado tem p.quem (um nome de PES, ou null). O camarim lembra o último nome de cada controle e de cada conjunto de teclas.
+const PMAX=12,NOMEMAX=16,nomeLimpo=t=>String(t||'').trim().replace(/\s+/g,' ').slice(0,NOMEMAX);
+let PES=[];try{PES=JSON.parse(localStorage.getItem('qe-pessoas'))||[]}catch{}
+PES=[...new Set((Array.isArray(PES)?PES:[]).map(nomeLimpo).filter(Boolean))].slice(0,PMAX);
+let RECP={};try{RECP=JSON.parse(localStorage.getItem('qe-recordes-pessoas'))||{}}catch{}
+if(typeof RECP!=='object'||Array.isArray(RECP))RECP={};
+const recManda=op=>{if(RECARQ)try{fetch('/recordes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({versao:2,recordes:REC,pessoas:{nomes:PES,recordes:RECP},...(op||{})}),keepalive:true}).catch(()=>{})}catch(_){}};
+const saveLocal=()=>{try{localStorage.setItem('qe-recordes',JSON.stringify(REC));localStorage.setItem('qe-pessoas',JSON.stringify(PES));localStorage.setItem('qe-recordes-pessoas',JSON.stringify(RECP))}catch{}};
+const saveRec=op=>{saveLocal();recManda(op)};
 // Junta em REC os recordes de fora (do arquivo): o melhor de cada número. Devolve [algo novo entrou em REC, REC tem algo que o de fora não tem].
-function recJunta(fora){let veio=false,falta=false;if(!fora||typeof fora!=='object'||Array.isArray(fora))return[false,Object.keys(REC).length>0];
+function recJunta(fora,R=REC){let veio=false,falta=false;if(!fora||typeof fora!=='object'||Array.isArray(fora))return[false,Object.keys(R).length>0];
  for(const m in fora){const F=fora[m];if(!F||typeof F!=='object')continue;for(const k in F){const f=F[k];if(!f||typeof f!=='object')continue;
-   const o=(REC[m]=REC[m]||{})[k]=REC[m][k]||{};for(const c of['a','s','d','q']){const v=+f[c]||0;if(v>(o[c]||0)){o[c]=v;veio=true}}if(f.fc&&!o.fc){o.fc=1;veio=true}}}
- for(const m in REC)for(const k in REC[m]){const o=REC[m][k],f=(fora[m]||{})[k];if(!f||['a','s','d','q'].some(c=>(o[c]||0)>(+f[c]||0))||(o.fc&&!f.fc))falta=true}
+   const o=(R[m]=R[m]||{})[k]=R[m][k]||{};if((+f.a||0)>(o.a||0)||((+f.a||0)===(o.a||0)&&!o.por&&f.por)){if(f.por)o.por=nomeLimpo(f.por);else delete o.por;veio=true}   // o nome acompanha o maior acerto
+   for(const c of['a','s','d','q']){const v=+f[c]||0;if(v>(o[c]||0)){o[c]=v;veio=true}}if(f.fc&&!o.fc){o.fc=1;veio=true}}}
+ for(const m in R)for(const k in R[m]){const o=R[m][k],f=(fora[m]||{})[k];if(!f||['a','s','d','q'].some(c=>(o[c]||0)>(+f[c]||0))||(o.fc&&!f.fc))falta=true}
  return[veio,falta]}
+// O mesmo para os perfis que vêm do arquivo: a lista de nomes do arquivo vale (toda mudança daqui é mandada para lá na hora), e os recordes
+// de cada pessoa se juntam.
+function pesJunta(fora){let veio=false,falta=false;if(!fora||typeof fora!=='object'){return[false,PES.length>0||Object.keys(RECP).length>0]}
+ if(Array.isArray(fora.nomes)){const n=[...new Set(fora.nomes.map(nomeLimpo).filter(Boolean))].slice(0,PMAX);if(n.join('\n')!==PES.join('\n')){PES=n;veio=true}}else falta=PES.length>0;
+ const fr=fora.recordes&&typeof fora.recordes==='object'?fora.recordes:{};
+ for(const n in fr){const[v,f]=recJunta(fr[n],RECP[n]=RECP[n]||{});veio=veio||v;falta=falta||f}
+ for(const n in RECP)if(!fr[n]&&Object.keys(RECP[n]).length)falta=true;
+ return[veio,falta]}
+const outros=p=>players.filter(q=>q!==p&&q.joined&&!q.bot&&q.quem).map(q=>q.quem);   // nomes já usados em outros lugares
+const quemKey=p=>p.padId?'pad:'+p.padId:p.kb?'ks'+p.ks:null;
+// Troca o nome de um lugar: Convidado, depois cada nome livre, e volta. Sem nenhum nome cadastrado, pergunta um (só pelo mouse).
+function quemTroca(p,perguntar){if(!p.joined||p.bot)return;
+ if(!PES.length){if(!perguntar){hint('Cadastre os nomes em Controles e ajustes, "Quem joga aqui".');return}const n=pesAdd(prompt('Nome de quem está neste lugar:'));if(n)p.quem=n;p.quemOk=true;renderCards();return}
+ const livres=[null,...PES.filter(n=>!outros(p).includes(n))];p.quem=livres[(livres.indexOf(p.quem||null)+1)%livres.length];p.quemOk=true;renderCards()}
+function pesAdd(t){const n=nomeLimpo(t);if(!n)return'';if(PES.some(x=>x.toLowerCase()===n.toLowerCase())){hint('Já existe alguém com esse nome.');return''}
+ if(PES.length>=PMAX){hint('Cabem até '+PMAX+' pessoas. Tire alguém para pôr outra.');return''}PES.push(n);saveRec();renderPes();return n}
+function renderPes(){const el=$('#peslist');if(!el)return;
+ el.innerHTML=PES.length?PES.map((n,i)=>`<p class="maprow"><span>${esc(n)}</span> <button class="ghost" data-pr="${i}">Renomear</button> <button class="ghost" data-pt="${i}">Tirar</button></p>`).join(''):'<p>Ninguém ainda. Sem nome, cada pessoa joga como Convidado e só conta para o recorde da casa.</p>'}
 const starsOf=a=>a>=.95?5:a>=.85?4:a>=.7?3:a>=.5?2:1,starTxt=n=>'★'.repeat(n)+'☆'.repeat(5-n),pct=a=>Math.round(a*100)+'%';
 const recKeyOf=idx=>idx>=PI0?(PREP[idx-PI0]?PREP[idx-PI0].m.pasta:null):idx===CI?null:'demo:'+idx;
 // Junta o resultado de um show (r: {a, pts, q}) ao recorde antigo. Acerto e pontos são guardados separados: podem vir de shows diferentes.
@@ -1161,10 +1198,10 @@ const recKeyOf=idx=>idx>=PI0?(PREP[idx-PI0]?PREP[idx-PI0].m.pasta:null):idx===CI
 function mergeRec(old,r,duelo){const o=old||{},f=duelo?'d':'s',n={a:Math.max(o.a||0,r.a),s:o.s||0,d:o.d||0,q:Math.max(o.q||0,r.q)};n[f]=Math.max(o[f]||0,r.pts);if(o.fc||r.fc)n.fc=1;
  return{rec:n,first:!old,newA:!!old&&Math.round(r.a*100)>Math.round((o.a||0)*100),newP:!!old&&o[f]>0&&r.pts>o[f],prevA:o.a||0,prevP:o[f]||0}}
 // O melhor resultado de uma música: mais estrelas; no empate, a dificuldade mais alta; depois, o maior acerto.
-function bestOf(recs){let b=null;for(const k in recs||{}){const[ins,d]=k.split(':'),c={ins,diff:+d,a:recs[k].a||0,st:starsOf(recs[k].a||0),fc:recs[k].fc?1:0};
+function bestOf(recs){let b=null;for(const k in recs||{}){const[ins,d]=k.split(':'),c={ins,diff:+d,a:recs[k].a||0,st:starsOf(recs[k].a||0),fc:recs[k].fc?1:0,por:recs[k].por||''};
   if(!b||c.st>b.st||(c.st===b.st&&(c.diff>b.diff||(c.diff===b.diff&&c.a>b.a))))b=c}return b}
 function recLine(key){const b=key&&bestOf(REC[key]);if(!b)return'';const ins=INST.find(x=>x.id===b.ins);
- return`<span class="rec">Melhor: ${starTxt(b.st)} ${ins?ins.name.toLowerCase():''}, ${DIFF[b.diff]?DIFF[b.diff].n:''}${b.fc?' · show perfeito':''}</span>`}
+ return`<span class="rec">Melhor: ${starTxt(b.st)} ${ins?ins.name.toLowerCase():''}, ${DIFF[b.diff]?DIFF[b.diff].n:''}${b.por?' ('+esc(b.por)+')':''}${b.fc?' · show perfeito':''}</span>`}
 // Show perfeito: todas as notas acertadas e nenhum toque fora.
 const showPerfeito=p=>p.notes.length>0&&p.hits===p.notes.length&&p.over===0;
 // ---------- turnê ----------
@@ -1221,7 +1258,7 @@ function trechosHtml(p){if(!p.notes.length||!C)return'';const{B,pior}=trechos(p.
  return`<svg class="gr" viewBox="0 0 100 36" preserveAspectRatio="none" role="img" aria-label="Acerto ao longo da música">${B.map((x,k)=>{if(!x.tot)return`<rect x="${(k*w+.4).toFixed(2)}" y="34" width="${(w-.8).toFixed(2)}" height="2" fill="#3b3e45"/>`;
    const r=x.hit/x.tot,h=4+r*32;return`<rect x="${(k*w+.4).toFixed(2)}" y="${(36-h).toFixed(1)}" width="${(w-.8).toFixed(2)}" height="${h.toFixed(1)}" rx=".6" fill="${r>=.9?'#46e08a':r>=.6?'#ffc94d':'#ff6b6b'}"${x===pior?' stroke="#fff" stroke-width=".7"':''}/>`}).join('')}</svg>
   <p class="grl">${pior?`Onde mais errou: de ${mmss(pior.a)} a ${mmss(pior.b)} (${pct(pior.hit/pior.tot)} de acerto)`:'Acerto ao longo da música: nenhum trecho ruim'}</p>`}
-window.QETEST={custo:n=>{const t=performance.now();for(let i=0;i<n;i++)draw();g.getImageData(0,0,1,1);return(performance.now()-t)/n},
+window.QETEST={jogadores:()=>players,custo:n=>{const t=performance.now();for(let i=0;i<n;i++)draw();g.getImageData(0,0,1,1);return(performance.now()-t)/n},
  // partes do desenho, em ms por quadro (para achar o que pesa): palco, cada pista, base em cache das pistas, e o quadro inteiro
  partes:n=>{const fl=()=>g.getImageData(0,0,1,1),med=f=>{fl();const t=performance.now();for(let i=0;i<n;i++)f();fl();return +((performance.now()-t)/n).toFixed(2)};
   const pt=performance.now(),now=songDraw(pt),hum=players.filter(p=>p.joined);
@@ -1238,12 +1275,18 @@ function cardHtml(p){const who=duel?' no '+TEAMS[p.team].n:'';
   <div class="caps">${laneLabels(p).slice(0,nlOf(p)).map((l,i)=>`<kbd data-k="${p.s}-${i}" style="--lc:${LANES[i]}">${l}</kbd>`).join('')}</div>
   <p class="pwk"><kbd style="--lc:var(--tung)">${powerLabel(p)}</kbd><span><b>Poderes</b> ${P_HELP[p.i].map(id=>HELPS[id].n).join(' / ')}${duel?`<br>ataques: ${P_ATK[p.i].map(id=>ATKS[id].n).join(' / ')}`:''}</span></p>
   <p class="st">${p.bot?'Rival do jogo ('+BOTN[p.bot]+'): toca sozinho, solta poderes e ataca.':p.joined?(p.pad!=null?'No controle '+padNum(p.pad)+padLado(p)+(p.kb?' e no teclado.':'.'):'Pronto, no teclado. Um controle também pode entrar aqui.'):'Lugar vago. Aperte uma das teclas ou um botão do controle.'}${!songHas(p.i)?` <b>Esta música não tem ${p.ins.name.toLowerCase()}: este lugar fica desativado nela.</b>`:p.i===2&&vozAgora()?' <b>Esta música não tem teclado: neste lugar você toca a melodia da voz.</b>':''}</p>
-  ${(()=>{const r=p.joined&&(REC[recKeyOf(songIdx)]||{})[p.ins.id+':'+p.diff];return r?`<p class="alvo">Seu alvo: ${pct(r.a)}, ${starTxt(starsOf(r.a))}</p>`:''})()}
+  ${p.joined&&!p.bot?`<p class="quem">Quem toca: <button class="ghost" data-q="${p.s}" title="Trocar o nome deste lugar">${p.quem?esc(p.quem):'Convidado'} ▸</button></p>`:''}
+  ${(()=>{if(!p.joined||p.bot)return'';const rk=recKeyOf(songIdx),k=p.ins.id+':'+p.diff,r=(REC[rk]||{})[k],m=p.quem&&((RECP[p.quem]||{})[rk]||{})[k];
+    const casa=r?`${pct(r.a)}, ${starTxt(starsOf(r.a))}${r.por?' ('+esc(r.por)+')':''}`:'';
+    return p.quem?(m||r?`<p class="alvo">${m?`Seu melhor: ${pct(m.a)}, ${starTxt(starsOf(m.a))}`:'Sua primeira vez nesta música'}${r?`<br>Da casa: ${casa}`:''}</p>`:''):r?`<p class="alvo">Seu alvo: ${casa}</p>`:''})()}
   <label class="keys">Teclas <select data-ks="${p.s}" aria-label="Teclas de ${p.ins.name}${who}">${KEYSETS.map((s,k)=>`<option value="${k}"${p.ks===k?' selected':''}>${s.labels.join(' ')}${k?'':' (padrão)'}</option>`).join('')}</select></label>
   <div class="seg" role="group" aria-label="Dificuldade de ${p.ins.name}${who}">${DIFF.map((d,k)=>`<button data-p="${p.s}" data-d="${k}" aria-pressed="${p.diff===k}">${d.n}</button>`).join('')}</div>
   <button class="join" data-j="${p.s}">${p.joined?'Sair do lugar':'Entrar'}</button>
   ${duel&&(!p.joined||p.bot)?`<button class="ghost" data-b="${p.s}">${p.bot?'Rival: '+BOTN[p.bot]+' (trocar)':'Pôr rival do jogo'}</button>`:''}</article>`}
-function renderCards(){const el=$('#cards');el.classList.toggle('duel',duel);saveLob();
+function renderCards(){const el=$('#cards');el.classList.toggle('duel',duel);
+ // quem acabou de entrar num lugar pega o nome que este controle (ou estas teclas) usou da última vez, se estiver livre
+ for(const q of players){if(q.quem&&!PES.includes(q.quem))q.quem=null;if(q.joined&&!q.bot&&!q.quemOk){const n=(LOB.quem||{})[quemKey(q)];q.quem=n&&PES.includes(n)&&!outros(q).includes(n)?n:null;q.quemOk=true}}
+ saveLob();
  const vis=p=>p.joined||p.i<4||songHas(p.i);   // voz e sintetizador só aparecem nas músicas que têm
  if(!duel){el.innerHTML=players.filter(vis).map(cardHtml).join('');return}
  el.innerHTML=TEAMS.map((t,k)=>{const n=teamSize(k);
@@ -1315,6 +1358,7 @@ $('#file').onchange=async e=>{const fl=e.target.files[0];e.target.value='';if(!f
 $('#cards').onclick=e=>{const b=e.target.closest('button');if(!b)return;ensureAudio();
  if(b.dataset.b){const p=players[b.dataset.b],n=((p.bot||0)+1)%BOTN.length;if(!p.joined&&!cabe(p))hint(naoCabe(p));else{vacate(p);if(n){p.bot=n;p.joined=true}}}
  else if(b.dataset.j){const p=players[b.dataset.j];if(p.joined)vacate(p);else if(!cabe(p))hint(naoCabe(p));else claimKb(p)}
+ else if(b.dataset.q){quemTroca(players[b.dataset.q],true);return}
  else{players[b.dataset.p].diff=+b.dataset.d}renderCards()};
 $('#cards').onchange=e=>{const s=e.target.closest('select[data-ks]');if(!s)return;setKeys(players[s.dataset.ks],+s.value);renderCards()};
 // ---------- festa ----------
@@ -1350,7 +1394,7 @@ async function festaGo(){clearInterval(FESTA.timer);const R=FESTA.run;if(!R)retu
 // resultado de uma música da festa, guardado para o placar do fim
 function festaRes(hum){return{i:songIdx,nome:nomeOf(songIdx),team:duel?[0,1].map(t=>Math.round(teamPts(t))):null,tot:Math.round(hum.reduce((a,p)=>a+p.score,0)),
  st:(g=>g.length?Math.round(g.reduce((a,p)=>a+starsOf(p.hits/p.notes.length),0)/g.length):0)(hum.filter(p=>!p.bot&&p.notes.length)),
- ppl:hum.map(p=>({s:p.s,ins:p.ins.name,team:p.team,bot:p.bot||0,pts:Math.round(duel?duelPts(p):p.score),hits:p.hits,notes:p.notes.length}))}}
+ ppl:hum.map(p=>({s:p.s,ins:p.ins.name,quem:p.quem||'',team:p.team,bot:p.bot||0,pts:Math.round(duel?duelPts(p):p.score),hits:p.hits,notes:p.notes.length}))}}
 function festaNext(){const R=FESTA.run;if(!R)return;clearInterval(FESTA.timer);R.i++;festaGo()}
 // a próxima começa sozinha depois de uns segundos, para ninguém precisar ir ao mouse
 function festaConta(n=15){const el=$('#fcont');if(!el)return;clearInterval(FESTA.timer);const R=FESTA.run;
@@ -1360,7 +1404,7 @@ function festaConta(n=15){const el=$('#fcont');if(!el)return;clearInterval(FESTA
 function festaFim(){clearInterval(FESTA.timer);const R=FESTA.run;FESTA.run=null;if(!R||!R.res.length){toLobby();return}
  const res=R.res,seatsF=[...new Map(res.flatMap(r=>r.ppl).map(q=>[q.s,q])).values()],soma=s=>res.reduce((a,r)=>{const q=r.ppl.find(x=>x.s===s);return a+(q?q.pts:0)},0),
   acerto=s=>{let h=0,n=0;for(const r of res){const q=r.ppl.find(x=>x.s===s);if(q){h+=q.hits;n+=q.notes}}return n?h/n:0},
-  nome=q=>esc(q.ins)+(q.bot?' · rival do jogo':''),
+  nome=q=>(q.quem?esc(q.quem)+' · ':'')+esc(q.ins)+(q.bot?' · rival do jogo':''),
   pessoas=list=>`<table class="ftab"><tr><th>Quem</th><th>Acerto</th><th>Pontos</th></tr>${list.sort((a,b)=>soma(b.s)-soma(a.s)).map((q,k)=>`<tr${k===0&&!q.bot?' class="ganhou"':''}><td>${nome(q)}${k===0&&!q.bot?' ★':''}</td><td>${pct(acerto(q.s))}</td><td>${fmt(soma(q.s))}</td></tr>`).join('')}</table>`;
  let html;
  if(res[0].team){const ganhas=[0,1].map(t=>res.filter(r=>r.team[t]>r.team[1-t]).length),pts=[0,1].map(t=>res.reduce((a,r)=>a+r.team[t],0)),
@@ -1384,11 +1428,24 @@ $('#songs').onclick=e=>{const f=e.target.closest('.fav');
  if(s===CI){if(custState.endsWith('%')||custState.startsWith('Lendo'))return;if(!CUSTOM||songIdx===CI){$('#file').click();return}}
  songIdx=s;renderSongs();renderCards()};
 $('#start').onclick=go;
-$('#delrec').onclick=()=>{if(!confirm('Apagar todos os recordes guardados neste navegador e no arquivo recordes.json?'))return;REC={};try{localStorage.removeItem('qe-recordes')}catch{}
- if(RECARQ)fetch('/recordes?apagar=1',{method:'POST'}).catch(()=>{});renderSongs();renderCards();hint('Recordes apagados.')};
+$('#delrec').onclick=()=>{if(!confirm('Apagar todos os recordes guardados neste navegador e no arquivo recordes.json?'))return;REC={};RECP={};try{localStorage.removeItem('qe-recordes');localStorage.removeItem('qe-recordes-pessoas')}catch{}
+ if(RECARQ)fetch('/recordes?apagar=1',{method:'POST'}).catch(()=>{});renderSongs();renderCards();hint('Recordes apagados. Os nomes continuam.')};
+// Quem joga aqui: adicionar, renomear e tirar. Renomear leva junto os recordes da pessoa e o nome dela nos recordes da casa.
+renderPes();
+const pesNovo=()=>{const el=$('#pesnome');if(pesAdd(el.value)){el.value='';renderCards()}el.focus()};
+$('#pesadd').onclick=pesNovo;$('#pesnome').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();pesNovo()}};
+$('#peslist').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.pr){const de=PES[b.dataset.pr],para=nomeLimpo(prompt('Novo nome para '+de+':',de));if(!para||para===de)return;
+  if(PES.some(x=>x!==de&&x.toLowerCase()===para.toLowerCase())){hint('Já existe alguém com esse nome.');return}
+  PES[b.dataset.pr]=para;if(RECP[de]){recJunta(RECP[de],RECP[para]=RECP[para]||{});delete RECP[de]}
+  for(const m in REC)for(const k in REC[m])if(REC[m][k].por===de)REC[m][k].por=para;
+  for(const q of players)if(q.quem===de)q.quem=para;if(LOB.quem)for(const k in LOB.quem)if(LOB.quem[k]===de)LOB.quem[k]=para;saveRec({renomear:[de,para]})}
+ else if(b.dataset.pt){const n=PES[b.dataset.pt];if(!confirm('Tirar '+n+' da lista e apagar os recordes de '+n+'? Os recordes da casa continuam.'))return;
+  PES.splice(b.dataset.pt,1);delete RECP[n];saveRec({tirar:n})}
+ renderPes();renderCards();renderSongs()};
 // Ao abrir: lê o arquivo dos recordes e junta com os do navegador. O que só o navegador tinha vai para o arquivo.
-if(RECARQ)fetch('recordes.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{const[veio,falta]=recJunta(j&&j.recordes);
- if(veio){try{localStorage.setItem('qe-recordes',JSON.stringify(REC))}catch{}if(state==='lobby'){renderSongs();renderCards()}}if(falta||(!j&&Object.keys(REC).length))recManda()});
+if(RECARQ)fetch('recordes.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{const[v1,f1]=recJunta(j&&j.recordes),[v2,f2]=pesJunta(j&&j.pessoas);
+ if(v1||v2){saveLocal();renderPes();if(state==='lobby'){renderSongs();renderCards()}}if(f1||f2)recManda()});
 $('#nspd').value=String(NSPD);$('#nspd').onchange=e=>{NSPD=+e.target.value||1;try{localStorage.setItem('qe-velocidade',NSPD)}catch{}};
 $('#marc').checked=MARC;$('#marc').onchange=e=>{MARC=e.target.checked;try{localStorage.setItem('qe-marcador',MARC?'1':'0')}catch{}};
 // A música que já estava carregada foi aberta do outro jeito: solta e carrega de novo.
@@ -2219,10 +2276,16 @@ function resume(){if(state!=='pause'||resumeT)return;let n=3;const tick=()=>{if(
   if(n>0){overlay(`<div class="panel"><div class="cnt" aria-live="assertive">${n--}</div></div>`);resumeT=setTimeout(tick,550);return}
   resumeT=0;$('#overlay').hidden=true;ac.resume().then(()=>{state='play'})};tick()}
 function toLobby(){clearTimeout(resumeT);clearInterval(FESTA.timer);if(!FESTA.loading)FESTA.run=null;resumeT=0;treinoFim();tutExit();for(const q of players)if(q.padLost){q.padLost=null;dropPad(q)}state='lobby';updateMusicFx(0);stopCustom();if(buses)buses.forEach(b=>b.gain.value=0);ac.resume().catch(()=>{});$('#game').hidden=true;$('#lobby').hidden=false;$('#overlay').hidden=true;renderCards();renderSongs();hint('Instrumento sem ninguém toca sozinho, no automático.')}
-function resCard(p,ribbon){const acc=p.notes.length?p.hits/p.notes.length:0,st=starsOf(acc),rc=p.rec,avg=tempoMed(p);
- const recH=!rc?'':rc.first?'<div class="recn new">Primeiro registro</div>':(rc.newA||rc.newP)?`<div class="recn new">Recorde novo!<small>antes: ${[rc.newA?pct(rc.prevA)+' de acerto':'',rc.newP?fmt(rc.prevP)+' pontos':''].filter(Boolean).join(' · ')}</small></div>`
-  :`<div class="recn"><small>Recorde: ${pct(rc.rec.a)} de acerto · ${fmt(rc.rec[duel?'d':'s'])} pontos</small></div>`;
- return`<div class="rc" style="--c:${p.ins.color}">${ribbon?`<span class="ribbon">${ribbon}</span>`:''}<h3>${p.ins.name}${p.bot?' · rival do jogo':''}</h3><div class="sc">${fmt(duel?duelPts(p):p.score)}</div>${duel?'<div class="lb">pontos de duelo</div>':''}<div class="stars" aria-label="${st} de 5 estrelas">${starTxt(st)}</div>${showPerfeito(p)?'<div class="fc">Show perfeito! Nenhuma nota perdida.</div>':''}${recH}
+function resCard(p,ribbon){const acc=p.notes.length?p.hits/p.notes.length:0,st=starsOf(acc),rc=p.rec,avg=tempoMed(p),rp=p.quem?p.recP:null;
+ // com nome: o recorde da casa aparece como "da casa" e a pessoa vê também o dela
+ const casaNova=rc&&(rc.first||rc.newA||rc.newP),
+  pesH=!rp?'':p.passou?`<div class="recn new">Você passou ${esc(p.passou)}!<small>o recorde da casa agora é seu</small></div>`
+   :casaNova?'':rp.first?'<div class="recn new">Seu primeiro registro nesta música</div>'
+   :(rp.newA||rp.newP)?`<div class="recn new">Recorde seu!<small>antes: ${[rp.newA?pct(rp.prevA)+' de acerto':'',rp.newP?fmt(rp.prevP)+' pontos':''].filter(Boolean).join(' · ')}</small></div>`
+   :`<div class="recn"><small>Seu melhor: ${pct(rp.rec.a)} de acerto · ${fmt(rp.rec[duel?'d':'s'])} pontos</small></div>`;
+ const recH=!rc?'':rc.first?'<div class="recn new">Primeiro registro</div>':(rc.newA||rc.newP)?`<div class="recn new">${p.quem?'Recorde da casa!':'Recorde novo!'}<small>antes: ${[rc.newA?pct(rc.prevA)+' de acerto':'',rc.newP?fmt(rc.prevP)+' pontos':''].filter(Boolean).join(' · ')}</small></div>`
+  :`<div class="recn"><small>Recorde${p.quem?' da casa':''}: ${pct(rc.rec.a)} de acerto${REC[recKeyOf(songIdx)]&&(REC[recKeyOf(songIdx)][p.ins.id+':'+p.diff]||{}).por?' ('+esc(REC[recKeyOf(songIdx)][p.ins.id+':'+p.diff].por)+')':''} · ${fmt(rc.rec[duel?'d':'s'])} pontos</small></div>`;
+ return`<div class="rc" style="--c:${p.ins.color}">${ribbon?`<span class="ribbon">${ribbon}</span>`:''}<h3>${p.quem?esc(p.quem)+' · ':''}${p.ins.name}${p.bot?' · rival do jogo':''}</h3><div class="sc">${fmt(duel?duelPts(p):p.score)}</div>${duel?'<div class="lb">pontos de duelo</div>':''}<div class="stars" aria-label="${st} de 5 estrelas">${starTxt(st)}</div>${showPerfeito(p)?'<div class="fc">Show perfeito! Nenhuma nota perdida.</div>':''}${recH}${pesH}
   <dl><dt>Acertos</dt><dd>${Math.round(acc*100)}%</dd>${duel?`<dt>Pontos do jogo</dt><dd>${fmt(p.score)}</dd>`:''}<dt>Maior sequência</dt><dd>${p.max}</dd><dt>Perfeitos</dt><dd>${p.perf}</dd><dt>Notas perdidas</dt><dd>${p.miss}</dd><dt>Toques fora</dt><dd>${p.over}</dd><dt>Poderes usados</dt><dd>${p.pwUsed||0}</dd><dt>Tempo, em média</dt><dd>${tempoTxt(avg)}</dd><dt>Dificuldade</dt><dd>${DIFF[p.diff].n}</dd></dl>${trechosHtml(p)}${foraDoTempo(p)?'<p class="dica">Vale refazer a calibração.</p>':''}</div>`}
 function finish(){if(TUT){tutEval();return}state='end';
  const hum=players.filter(p=>p.joined),fora=hum.some(foraDoTempo),fd=hum.filter(foraDoTempo).map(tempoMed),desv=fd.length?Math.round(fd.reduce((a,b)=>a+b,0)/fd.length*200)*5:0,desvTxt=Math.abs(desv)+' ms '+(desv<0?'adiantado':'atrasado');
@@ -2233,7 +2296,11 @@ function finish(){if(TUT){tutEval();return}state='end';
  const rk=recKeyOf(songIdx),antes=rk?JSON.parse(JSON.stringify(REC[rk]||{})):{};
  // No Duelo, duas pessoas podem ter o mesmo instrumento e a mesma dificuldade: cada uma é comparada com o recorde de antes do show, e fica guardado o melhor das duas.
  for(const p of hum){p.rec=null;if(!rk||!p.notes.length||p.bot)continue;const k=p.ins.id+':'+p.diff,r={a:p.hits/p.notes.length,pts:Math.round(duel?duelPts(p):p.score),q:p.max,fc:showPerfeito(p)?1:0};
-  p.rec=mergeRec(antes[k],r,duel);REC[rk]=REC[rk]||{};REC[rk][k]=mergeRec(REC[rk][k],r,duel).rec}
+  p.rec=mergeRec(antes[k],r,duel);REC[rk]=REC[rk]||{};const old=REC[rk][k],novo=mergeRec(old,r,duel).rec;
+  // o nome do recorde da casa acompanha o maior acerto: quem passa leva o nome (Convidado deixa sem nome)
+  if(!old||r.a>(old.a||0)){if(p.quem)novo.por=p.quem}else if(old.por)novo.por=old.por;REC[rk][k]=novo;
+  p.recP=null;p.passou=null;if(p.quem){const P=RECP[p.quem]=RECP[p.quem]||{},M=P[rk]=P[rk]||{};p.recP=mergeRec(M[k],r,duel);M[k]=p.recP.rec;
+   const a0=antes[k];if(a0&&a0.por&&a0.por!==p.quem&&Math.round(r.a*100)>Math.round((a0.a||0)*100))p.passou=a0.por}}
  saveRec();
  // turnê: este show liberou o bis da casa, ou fechou a casa?
  let bisK=-1,casaMsg='';if(rk&&songIdx>=PI0&&!F){const L=PREP.map(pr=>pr.m),me=songIdx-PI0,A=turne(L,{...REC,[rk]:antes}),D=turne(L,REC),ci=D.findIndex(c=>c.bis===me||c.songs.includes(me));
@@ -2356,7 +2423,7 @@ function pollPads(){
     const m=padMapOf(p),nav=i=>down(i)&&!(m&&(m.lanes.includes(i)||m.power===i||m.start===i));
     let ch=0;if(nav(14)){p.diff=Math.max(0,p.diff-1);ch=1}if(nav(15)){p.diff=Math.min(DIFF.length-1,p.diff+1);ch=1}
     if(nav(12)||nav(13))ch=movePad(p,nav(13)?1:-1)||ch;
-    if(nav(8)){dropPad(p);ch=1}if(ch)renderCards();if(nav(3))padSong(1);if(nav(2))padSong(-1);if(down(padStartOf(p,gp)))go();
+    if(nav(8)){dropPad(p);ch=1}if(ch)renderCards();if(nav(10)||nav(11))quemTroca(p,false);if(nav(3))padSong(1);if(nav(2))padSong(-1);if(down(padStartOf(p,gp)))go();
     padLanesOf(p).forEach((bs,l)=>{if(bs.some(down))flashKey(p.s,l)})}
   }else if(state==='play'&&p){const pw=padPwsOf(p);padLanesOf(p).forEach((bs,l)=>{if(bs.some(down))press(p,l,gp.timestamp);if(bs.some(up)&&!bs.some(i=>cur[i]))release(p,l)});if(pw.some(down)&&!pw.some(i=>prev[i]))powerDown(p);if(pw.some(up)&&!pw.some(i=>cur[i]))powerUp(p);if(down(padStartOf(p,gp)))pause()}
   else if(state==='pause'&&down(padStartOf(p,gp)))resume();

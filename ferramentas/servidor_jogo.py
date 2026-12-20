@@ -16,7 +16,12 @@ DOWNloader lê esse arquivo para dizer "Em pausa: tem show rodando".
 Recordes: o jogo guarda os recordes no navegador, e eles somem se os dados do navegador forem apagados. Por isso
 ele também manda os recordes para cá (POST /recordes, em JSON), e o servidor junta com o que já está em
 recordes.json, na pasta do jogo, ficando com o melhor de cada número. Ao abrir, o jogo lê esse arquivo e junta
-com os do navegador. POST /recordes?apagar=1 esvazia o arquivo (botão "Apagar recordes").
+com os do navegador. POST /recordes?apagar=1 esvazia os recordes (botão "Apagar recordes").
+
+Perfis: o arquivo também guarda os nomes de quem joga e os recordes de cada pessoa ("pessoas"), e o recorde da
+casa pode ter o nome de quem fez ("por"). Aí o jogo manda um envelope: {"versao": 2, "recordes": ..., "pessoas":
+{"nomes": [...], "recordes": {nome: ...}}}, e pode pedir "renomear": [de, para] ou "tirar": nome. A lista de nomes
+que chega troca a do arquivo; os recordes sempre se juntam, com o melhor de cada número.
 
 Só usa a biblioteca padrão e roda no Python do macOS (3.9).
 """
@@ -174,6 +179,21 @@ class Pausa:
 RECORDES = "recordes.json"
 RECORDES_MAXIMO = 2_000_000     # bytes: um pedido maior que isso não é do jogo
 _NUMEROS = ("a", "s", "d", "q")  # maior acerto, pontos na Banda, pontos de duelo, maior sequência
+NOME_MAXIMO = 16                 # letras de um nome de pessoa
+PESSOAS_MAXIMO = 12
+
+
+def limpar_nome(nome) -> str:
+    return " ".join(nome.split())[:NOME_MAXIMO] if isinstance(nome, str) else ""
+
+
+def limpar_nomes(lista) -> list:
+    nomes: list = []
+    for n in lista if isinstance(lista, list) else []:
+        n = limpar_nome(n)
+        if n and n not in nomes and len(nomes) < PESSOAS_MAXIMO:
+            nomes.append(n)
+    return nomes
 _trava_recordes = threading.Lock()
 
 
@@ -192,6 +212,8 @@ def limpar_recordes(dado) -> dict:
                  if isinstance(r.get(k), (int, float)) and not isinstance(r.get(k), bool) and 0 <= r[k] < 1e12}
             if r.get("fc"):
                 n["fc"] = 1
+            if n and limpar_nome(r.get("por")):
+                n["por"] = limpar_nome(r.get("por"))     # quem fez o maior acerto (recorde da casa)
             if n:
                 limpo.setdefault(musica[:300], {})[chave[:40]] = n
     return limpo
@@ -203,6 +225,11 @@ def juntar_recordes(a: dict, b: dict) -> dict:
     for musica, recs in b.items():
         for chave, r in recs.items():
             o = junto.setdefault(musica, {}).setdefault(chave, {})
+            if r.get("a", 0) > o.get("a", 0) or (r.get("a", 0) == o.get("a", 0) and "por" not in o):
+                # o nome acompanha o maior acerto; acerto maior sem nome (Convidado) tira o nome antigo
+                o.pop("por", None)
+                if r.get("por"):
+                    o["por"] = r["por"]
             for k in _NUMEROS:
                 if k in r or k in o:
                     o[k] = max(o.get(k, 0), r.get(k, 0))
@@ -211,17 +238,37 @@ def juntar_recordes(a: dict, b: dict) -> dict:
     return junto
 
 
-def ler_recordes(jogo: Path) -> dict:
+def limpar_pessoas(dado) -> dict:
+    """{"nomes": [...], "recordes": {nome: recordes}} só com o que tem a forma certa."""
+    dado = dado if isinstance(dado, dict) else {}
+    recs = {}
+    for nome, r in (dado.get("recordes") if isinstance(dado.get("recordes"), dict) else {}).items():
+        nome, r = limpar_nome(nome), limpar_recordes(r)
+        for por_musica in r.values():          # recorde de pessoa não tem dono: o dono é ela
+            for x in por_musica.values():
+                x.pop("por", None)
+        if nome and r:
+            recs[nome] = juntar_recordes(recs.get(nome, {}), r)
+    return {"nomes": limpar_nomes(dado.get("nomes")), "recordes": recs}
+
+
+def ler_tudo(jogo: Path) -> dict:
+    """O arquivo inteiro: {"recordes": da casa, "pessoas": {"nomes", "recordes"}}."""
     try:
         dado = json.loads((jogo / RECORDES).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return {}
-    return limpar_recordes(dado.get("recordes") if isinstance(dado, dict) else None)
+        dado = None
+    dado = dado if isinstance(dado, dict) else {}
+    return {"recordes": limpar_recordes(dado.get("recordes")), "pessoas": limpar_pessoas(dado.get("pessoas"))}
 
 
-def gravar_recordes(jogo: Path, recordes: dict) -> None:
+def ler_recordes(jogo: Path) -> dict:
+    return ler_tudo(jogo)["recordes"]
+
+
+def gravar_tudo(jogo: Path, tudo: dict) -> None:
     """Grava inteiro ou não grava: escreve ao lado e troca no fim."""
-    texto = json.dumps({"versao": 1, "recordes": recordes}, ensure_ascii=False, indent=1, sort_keys=True) + "\n"
+    texto = json.dumps({"versao": 2, **tudo}, ensure_ascii=False, indent=1, sort_keys=True) + "\n"
     fd, tmp = tempfile.mkstemp(dir=str(jogo), prefix=".recordes-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -235,19 +282,46 @@ def gravar_recordes(jogo: Path, recordes: dict) -> None:
         raise
 
 
-def guardar_recordes(jogo: Path, novos) -> dict:
-    """Junta os recordes que chegaram com os do arquivo, grava se mudou e devolve o resultado."""
+def guardar_tudo(jogo: Path, corpo: dict) -> dict:
+    """Junta o que o jogo mandou (o envelope) com o arquivo, grava se mudou e devolve o arquivo inteiro."""
     with _trava_recordes:
-        antes = ler_recordes(jogo)
-        junto = juntar_recordes(antes, limpar_recordes(novos))
-        if junto != antes or not (jogo / RECORDES).exists():
-            gravar_recordes(jogo, junto)
-        return junto
+        antes = ler_tudo(jogo)
+        tudo = json.loads(json.dumps(antes))
+        pes = tudo["pessoas"]
+        ren = corpo.get("renomear")
+        if isinstance(ren, list) and len(ren) == 2:
+            de, para = limpar_nome(ren[0]), limpar_nome(ren[1])
+            if de and para and de != para:
+                if de in pes["recordes"]:
+                    pes["recordes"][para] = juntar_recordes(pes["recordes"].get(para, {}), pes["recordes"].pop(de))
+                for recs in tudo["recordes"].values():
+                    for r in recs.values():
+                        if r.get("por") == de:
+                            r["por"] = para
+        if limpar_nome(corpo.get("tirar")):
+            pes["recordes"].pop(limpar_nome(corpo.get("tirar")), None)
+        tudo["recordes"] = juntar_recordes(tudo["recordes"], limpar_recordes(corpo.get("recordes")))
+        if isinstance(corpo.get("pessoas"), dict):
+            novas = limpar_pessoas(corpo["pessoas"])
+            if isinstance(corpo["pessoas"].get("nomes"), list):
+                pes["nomes"] = novas["nomes"]            # a lista que chega troca a do arquivo
+            for nome, r in novas["recordes"].items():
+                pes["recordes"][nome] = juntar_recordes(pes["recordes"].get(nome, {}), r)
+        if tudo != antes or not (jogo / RECORDES).exists():
+            gravar_tudo(jogo, tudo)
+        return tudo
+
+
+def guardar_recordes(jogo: Path, novos) -> dict:
+    """Só os recordes da casa (o que o jogo mandava antes dos perfis). Devolve os da casa, já juntos."""
+    return guardar_tudo(jogo, {"recordes": novos})["recordes"]
 
 
 def apagar_recordes(jogo: Path) -> None:
+    """Esvazia os recordes da casa e os de cada pessoa. Os nomes ficam."""
     with _trava_recordes:
-        gravar_recordes(jogo, {})
+        tudo = ler_tudo(jogo)
+        gravar_tudo(jogo, {"recordes": {}, "pessoas": {"nomes": tudo["pessoas"]["nomes"], "recordes": {}}})
 
 
 # ---------------------------------------------------------------- servidor
@@ -279,7 +353,11 @@ class Pedido(SimpleHTTPRequestHandler):
                 apagar_recordes(jogo)
                 junto = {}
             else:
-                junto = guardar_recordes(jogo, json.loads(self.rfile.read(n) or b"{}"))
+                corpo = json.loads(self.rfile.read(n) or b"{}")
+                if isinstance(corpo, dict) and "versao" in corpo:
+                    junto = guardar_tudo(jogo, corpo)
+                else:
+                    junto = guardar_recordes(jogo, corpo)
         except ValueError:
             self.send_error(400)
             return

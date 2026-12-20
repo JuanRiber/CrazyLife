@@ -2401,7 +2401,10 @@ function padGone(i){padVisto.delete(i);delete padPrev[i];delete padRest[i];
    if(state==='play')pause(padsLostMsg());else updPauseMsg()}
   else{dropPad(p);if(state==='lobby')renderCards()}}
  padHint()}
-function padBack(gp){padVisto.add(gp.index);delete padRest[gp.index];padPrev[gp.index]=padButtons(gp);   // começa com os botões como estão, para não contar um toque fantasma
+// No camarim, o botão que já vem apertado conta como aperto: o Chrome e o Edge (e o Firefox) só mostram um controle depois que
+// um botão é apertado, e esse primeiro aperto era engolido (era preciso apertar duas vezes para entrar). No show e na pausa,
+// começa com os botões como estão, para um controle que volta não contar um toque fantasma.
+function padBack(gp){padVisto.add(gp.index);delete padRest[gp.index];padPrev[gp.index]=state==='lobby'?[]:padButtons(gp);
  if(!players.some(q=>q.pad===gp.index)){const lost=players.filter(q=>q.padLost),q=lost.find(x=>x.padLost===gp.id)||lost[0];
   if(q){q.pad=gp.index;q.padId=gp.id;q.padKind=padKind(gp.id);q.padLost=null;updPauseMsg()}}
  padHint()}

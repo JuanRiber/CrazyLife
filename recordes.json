@@ -1,0 +1,41 @@
+{
+ "pessoas": {
+  "nomes": [],
+  "recordes": {}
+ },
+ "recordes": {
+  "aerosmith-same-old-song-and-dance-audio": {
+   "gtr:3": {
+    "a": 0.975,
+    "d": 0,
+    "q": 106,
+    "s": 184923
+   }
+  },
+  "eagles-one-of-these-nights-official-audio": {
+   "gtr:2": {
+    "a": 0.9494787489975942,
+    "d": 0,
+    "q": 117,
+    "s": 283970
+   }
+  },
+  "foghat-slow-ride-official-audio": {
+   "bass:3": {
+    "a": 0.9866457187745483,
+    "d": 0,
+    "q": 333,
+    "s": 352152
+   }
+  },
+  "k-naan-bang-bang-ft-adam-levine": {
+   "drums:3": {
+    "a": 0.9765395894428153,
+    "d": 0,
+    "q": 149,
+    "s": 258785
+   }
+  }
+ },
+ "versao": 2
+}

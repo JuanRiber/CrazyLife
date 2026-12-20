@@ -684,7 +684,7 @@ async function loadPrep(k){const pr=PREP[k];if(pr.data||pr.st)return;ensureAudio
    try{S=SOMINT?null:mp3Quadros(new Uint8Array(ab));if(S&&Math.abs(S.N*1152/S.sr-info.duracao)<3){await pedAbrir(S,0);await pedAfinar(S)}else S=null}catch{S=null}
    ped.push(S);bufs.push(S?null:await ac.decodeAudioData(ab))}
   const B=info.batidas||[];
-  pr.data={prepared:true,has:Array.isArray(info.instrumentos)?INST.map(x=>info.instrumentos.includes(x.id)):null,stemBus:info.faixas.map(f=>STEM_BUS[f]??-1),classico:info.estilo==='classico',lend:info.emprestadas||null,noKeys:!!(info.fontes&&info.fontes.teclado&&info.fontes.teclado!=='piano'&&info.fontes.teclado!=='vocals'),voz:!!(info.fontes&&info.fontes.teclado==='vocals'),ev:[],len:info.duracao,stems:bufs,ped,notes:info.notas,beats:B.length>8?B:null,bars:Array.isArray(info.posicoes)?new Set(info.posicoes.flatMap((v,i)=>v===1?[i]:[])):null,bpm:info.bpm||120,phase:B[0]||0,song:{title:pr.m.nome?(pr.m.artista?pr.m.artista+' – ':'')+pr.m.nome:info.titulo||pr.m.titulo,bpm:Math.round(info.bpm||120)}};pr.st=''}
+  pr.data={prepared:true,has:Array.isArray(info.instrumentos)?INST.map(x=>info.instrumentos.includes(x.id)):null,stemBus:info.faixas.map(f=>STEM_BUS[f]??-1),classico:info.estilo==='classico',lend:info.emprestadas||null,solos:Array.isArray(info.solos)?info.solos:[],noKeys:!!(info.fontes&&info.fontes.teclado&&info.fontes.teclado!=='piano'&&info.fontes.teclado!=='vocals'),voz:!!(info.fontes&&info.fontes.teclado==='vocals'),ev:[],len:info.duracao,stems:bufs,ped,notes:info.notas,beats:B.length>8?B:null,bars:Array.isArray(info.posicoes)?new Set(info.posicoes.flatMap((v,i)=>v===1?[i]:[])):null,bpm:info.bpm||120,phase:B[0]||0,song:{title:pr.m.nome?(pr.m.artista?pr.m.artista+' – ':'')+pr.m.nome:info.titulo||pr.m.titulo,bpm:Math.round(info.bpm||120)}};pr.st=''}
  catch{pr.st='Não consegui carregar essa música. Rode o preparar.py de novo.'}
  if(pr.data&&state==='lobby'&&songIdx!==PI0+k){if(C===pr.data)C=null;largarMusica(pr.data);pr.data=null}   // já escolheram outra enquanto carregava: não segura a memória
  renderSongs()}
@@ -692,6 +692,16 @@ async function loadPrep(k){const pr=PREP[k];if(pr.data||pr.st)return;ensureAudio
 // quem toca guitarra pega o riff do piano, o solo de órgão etc. Vem pronta no notas.json ("emprestadas", de
 // ferramentas/emprestar_banda.py): trechos [início, fim, tem canto, nome] e as notas, no formato das outras.
 let LEND=[],lendG=null;
+// Solo em destaque. Os trechos vêm do notas.json ("solos": [começo, fim, lugar, nome], de ferramentas/solos.py, pelas marcas da tablatura).
+// Cada pessoa fica com os solos do seu instrumento em que tem pelo menos 8 notas na dificuldade em que toca (p.solos); o solo de teclado
+// vale para a guitarra quando ela pega a parte emprestada. No show: aviso 3 s antes, faixa dourada na pista, o acerto do solo enquanto
+// ele dura e um carimbo no fim. Não dá pontos: só mostra o acerto, e vale a faixa "Rei do solo" na tela final. No treino e no tutorial não há solo.
+const SOLO_MIN=8,SOLO_COR='#ffd76a';
+function soloSetup(p){if(TUT||TR||!C||!C.solos||!C.solos.length||!p.joined||p.bot)return[];
+ return C.solos.filter(z=>z[2]===p.i||(z[2]===2&&p.i===0&&LEND.length)).map(z=>{const ns=p.notes.filter(n=>n.t>=z[0]-.05&&n.t<=z[1]+.05);
+  return ns.length>=SOLO_MIN?{a:ns[0].t,b:ns[ns.length-1].t,nome:z[3]||'Solo',ns,fim:false}:null}).filter(Boolean)}
+// acerto dos solos de uma pessoa (todos juntos), ou null se ela não teve solo
+function soloDe(p){let h=0,n=0;for(const z of p.solos||[]){n+=z.ns.length;for(const x of z.ns)if(x.hit)h++}return n?h/n:null}
 function lendNotes(p){const nl=nlOf(p);return fold4(chartPrepared(0,DIFF[p.diff].tier,C.lend.notas),nl).flatMap(n=>{const z=LEND.find(z=>n.t>=z[0]-.01&&n.t<=z[1]);if(!z)return[];const d=Math.min(n.d||0,z[1]-n.t);return[{...n,lend:1,d:d>=(C.classico?.3:.45)?d:0}]})}
 // Dentro do trecho emprestado, a faixa do teclado segue os acertos de quem toca guitarra. Com canto no trecho, o erro só abaixa
 // (a voz está na mesma faixa e não pode sumir); sem canto, corta como em qualquer instrumento. Fora dele, toca sozinha.
@@ -1235,7 +1245,7 @@ function faixas(L,duelo){const out={};if(L.length<2)return out;
  if(duelo){for(const t of[0,1]){const tm=L.filter(p=>p.team===t);if(tm.length>1)out[top(tm).id]='Destaque do time'}}else out[top(L).id]='Destaque da noite';
  const half=p=>p.notes>0&&p.hits>=p.notes/2;
  const A=[['Mais preciso',p=>p.notes?p.hits/p.notes:null,1],['Maior sequência',p=>p.max>0?p.max:null,1],['Só Perfeitos',p=>half(p)?p.perf/p.hits:null,1],
-  ['Mão firme',p=>half(p)?p.over:null,-1],['Mestre dos poderes',p=>p.pw>=1?p.pw:null,1]];
+  ['Mão firme',p=>half(p)?p.over:null,-1],['Mestre dos poderes',p=>p.pw>=1?p.pw:null,1],['Rei do solo',p=>p.solo!=null&&p.solo>=.8?p.solo:null,1]];
  if(duelo)A.push(['Muralha',p=>p.abaf>=1?p.abaf:null,1]);
  const won={};
  for(const[label,f,dir]of A){const c=L.map(p=>({p,v:f(p)})).filter(x=>x.v!=null).sort((a,b)=>dir*(b.v-a.v));if(!c.length)continue;
@@ -1253,7 +1263,7 @@ const foraDoTempo=p=>p.tn>=20&&p.hits>=p.notes.length/2&&Math.abs(tempoMed(p))>T
 function tempoTxt(avg){if(avg==null)return'–';const ms=Math.round(Math.abs(avg)*1000);return Math.abs(avg)<=T_CENTRO?'no centro':ms+' ms '+(avg<0?'adiantado':'atrasado')}
 // Selo de origem das notas (vem do lista.json, posto lá por ferramentas/nomes.py).
 const ORIG={tab:'Tablatura',parte:'Tablatura em parte',chart:'Chart feito à mão',auto:'Automático'},TABI={gtr:'guitarra',bass:'baixo',drums:'bateria'};
-const prepLine=m=>ORIG[m.origem]?`${Math.round(m.bpm)} bpm · ${mmss(m.duracao)} · ${ORIG[m.origem]}${m.estilo==='classico'?' · Estilo clássico':''}`:`Faixas separadas, ${Math.round(m.bpm)} bpm, ${mmss(m.duracao)}`;
+const prepLine=m=>ORIG[m.origem]?`${Math.round(m.bpm)} bpm · ${mmss(m.duracao)} · ${ORIG[m.origem]}${m.estilo==='classico'?' · Estilo clássico':''}${m.solos?' · Solo':''}`:`Faixas separadas, ${Math.round(m.bpm)} bpm, ${mmss(m.duracao)}`;
 const prepName=m=>m.nome?`${m.artista?`<small>${esc(m.artista)}</small>`:''}${esc(m.nome)}`:esc(m.titulo);
 // ---------- onde você errou ----------
 // Divide a música em n trechos e conta, em cada um, quantas notas havia e quantas foram acertadas. pior: o trecho com menos acerto
@@ -1597,7 +1607,7 @@ async function startShow(tc){previaStop();if(tc)TR=null;RATE=TR?TR.rate:1;SEEK=T
  if(tc&&tc.tut==='poder')TF[TUT.p.team].q.push({id:P_HELP[TUT.p.i].find(id=>HELPS[id].t>=10),atk:0});   // o passo do poder já começa com um na fila
  LEND=!tc&&C.prepared&&C.lend&&!players.some(q=>q.joined&&q.i===2)?C.lend.trechos:[];lendG={z:null,v:.85};
  for(const p of players){Object.assign(p,{score:0,base:0,acc:0,streak:0,max:0,mult:1,meter:60,hits:0,perf:0,miss:0,over:0,ptr:0,on:true,fx:[],pop:null,held:[0,0,0,0,0],holds:[],shield:0,pw:null,pwUsed:0,nh:0,na:0,abaf:0,tn:0,ts:0,tk:[],rec:null,botNext:12,botInc:null});
-  p.notes=tc?(p===TUT.p?tc.notes.map(n=>({...n,done:0,hit:0})):[]):p.joined&&!semTecl(p)?fold4(chartFor(p.i,DIFF[p.diff].tier,nlOf(p)),nlOf(p)):[];if(LEND.length&&p.i===0&&p.joined)p.notes=[...p.notes,...lendNotes(p)].sort((a,b)=>a.t-b.t);p.pre=new Float64Array(p.notes.length+1);p.maxS=maxScore(p.notes);p.accMax=accScore(p.notes,p.pre);if(p.bot&&p.joined)for(const n of p.notes)n.bh=Math.random()<BOTA[p.bot];   // quais notas o rival vai acertar
+  p.notes=tc?(p===TUT.p?tc.notes.map(n=>({...n,done:0,hit:0})):[]):p.joined&&!semTecl(p)?fold4(chartFor(p.i,DIFF[p.diff].tier,nlOf(p)),nlOf(p)):[];if(LEND.length&&p.i===0&&p.joined)p.notes=[...p.notes,...lendNotes(p)].sort((a,b)=>a.t-b.t);p.solos=soloSetup(p);p.soloMsg=null;p.pre=new Float64Array(p.notes.length+1);p.maxS=maxScore(p.notes);p.accMax=accScore(p.notes,p.pre);if(p.bot&&p.joined)for(const n of p.notes)n.bh=Math.random()<BOTA[p.bot];   // quais notas o rival vai acertar
   if(TR)for(const n of p.notes)if(n.t<TR.a)n.done=n.hit=1;   // treino: o que vem antes do trecho não conta nem aparece
   if(p.notes.length&&!tc&&!TR)markPhrases(p);if(semTecl(p)||!players.some(q=>q.joined&&q.i===p.i))buses[p.i].gain.value=.85}
  lat=ac.outputLatency||ac.baseLatency||0;evIdx=0;band=[false,false];
@@ -2003,6 +2013,10 @@ function drawHwy0(p,now,pt,mic){const NL=nlOf(p);
  const lendZ=p.i===0&&LEND.find(z=>z[1]>now-.15&&z[0]-.3<now+L);
  if(lendZ){const q0=P(Math.max(-.2,lendZ[0]-.3-now)),q1=P(Math.min(L,lendZ[1]-now)),lc=INST[2].color;g.beginPath();g.moveTo(cx-q0.h,q0.y);g.lineTo(cx-q1.h,q1.y);g.lineTo(cx+q1.h,q1.y);g.lineTo(cx+q0.h,q0.y);g.closePath();g.fillStyle=hexA(lc,.2);g.fill();
   if(lendZ[0]-.3>now){g.strokeStyle=hexA(lc,.95);g.lineWidth=2+3*q0.k;g.beginPath();g.moveTo(cx-q0.h,q0.y);g.lineTo(cx+q0.h,q0.y);g.stroke()}}
+ // solo: o trecho fica dourado na pista, com as bordas acesas
+ const soloZ=p.solos&&p.solos.length?p.solos.find(z=>z.b>now-.15&&z.a-.3<now+L):null;
+ if(soloZ){const q0=P(Math.max(-.2,soloZ.a-.3-now)),q1=P(Math.min(L,soloZ.b+.15-now));g.beginPath();g.moveTo(cx-q0.h,q0.y);g.lineTo(cx-q1.h,q1.y);g.lineTo(cx+q1.h,q1.y);g.lineTo(cx+q0.h,q0.y);g.closePath();g.fillStyle=hexA(SOLO_COR,.13);g.fill();
+  g.strokeStyle=hexA(SOLO_COR,.9);g.lineWidth=3;g.beginPath();g.moveTo(cx-q0.h,q0.y);g.lineTo(cx-q1.h,q1.y);g.moveTo(cx+q0.h,q0.y);g.lineTo(cx+q1.h,q1.y);g.stroke()}
  for(const[tb,b]of beatList(now-.15,now+L)){const q=P(tb-now),fa=Math.min(1,q.k*1.5),bar=isBar(b);   // trastes prateados: grossos no começo do compasso
   if(bar){g.fillStyle=`rgba(0,0,0,${.5*fa})`;g.fillRect(cx-q.h,q.y,q.h*2,2+3*q.k)}
   g.strokeStyle=`rgba(214,222,234,${(bar?.7:.3)*fa})`;g.lineWidth=bar?1.5+2.5*q.k:.8+1.1*q.k;g.beginPath();g.moveTo(cx-q.h,q.y);g.lineTo(cx+q.h,q.y);g.stroke()}
@@ -2071,6 +2085,13 @@ function drawHwy0(p,now,pt,mic){const NL=nlOf(p);
   g.strokeStyle='rgba(0,0,0,.75)';g.lineWidth=5;g.lineJoin='round';g.strokeText(p.pop.t,cx,hitY-r*2.3-a*16);drawText(textSprite(g.font,p.pop.t,p.pop.c,p.pop.c,10),cx,hitY-r*2.3-a*16,.5,'base',RM?1:1+.25*Math.max(0,1-a*5));g.globalAlpha=1}
  // trecho emprestado: avisa quem toca guitarra que agora é a melodia
  if(state==='play'&&lendZ&&now>lendZ[0]-1.5&&now<lendZ[0]+1){g.font=`700 ${Math.max(14,w*.06)|0}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=4;g.lineJoin='round';g.strokeStyle='rgba(0,0,0,.75)';const ly=ty+(hitY-ty)*.2;g.strokeText('Agora: '+lendZ[3],cx,ly,w-16);g.fillStyle=INST[2].color;g.fillText('Agora: '+lendZ[3],cx,ly,w-16)}
+ // solo: contagem antes, o acerto enquanto dura e o carimbo no fim (com grito da plateia a partir de 90%)
+ if(state==='play'&&p.solos&&p.solos.length){let txt='';
+  for(const z of p.solos)if(!z.fim&&now>z.b+.4){z.fim=true;const h=z.ns.filter(x=>x.hit).length;p.soloMsg={t:h===z.ns.length?'Solo perfeito!':`Solo: ${Math.round(100*h/z.ns.length)}%`,b:performance.now()};if(h>=.9*z.ns.length)cheer(.7)}
+  const z=p.solos.find(z=>now>z.a-3&&now<=z.b+.4);
+  if(z){if(now<z.a)txt=`${z.nome} em ${Math.ceil(z.a-now)}`;else{let h=0,d=0;for(const x of z.ns)if(x.done){d++;if(x.hit)h++}txt=d?`Solo: ${Math.round(100*h/d)}%`:z.nome+'!'}}
+  else if(p.soloMsg&&performance.now()-p.soloMsg.b<2600)txt=p.soloMsg.t;
+  if(txt){g.font=`700 ${Math.max(15,w*.07)|0}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=4;g.lineJoin='round';g.strokeStyle='rgba(0,0,0,.8)';const sy=ty+(hitY-ty)*.1;g.strokeText(txt,cx,sy,w-16);g.fillStyle=SOLO_COR;g.fillText(txt,cx,sy,w-16)}}
  // pausa longa do instrumento (6 s ou mais sem notas): avisa em quanto tempo a parte volta
  if(state==='play'&&now>0&&p.ptr<p.notes.length){const nx=p.notes[p.ptr],gap=nx.t-now,prev=p.ptr?p.notes[p.ptr-1].t:0;
   if(gap>3&&nx.t-prev>=6){g.fillStyle='rgba(255,243,224,.8)';g.font=`600 ${Math.max(14,w*.06)|0}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(`${nx.lend?(LEND.find(z=>nx.t<=z[1])||[,,,'Outra parte'])[3]:p.ins.name} ${p.ptr&&!nx.lend?'volta':'entra'} em ${Math.ceil(gap)} s`,cx,(ty+hitY)/2)}}
@@ -2298,7 +2319,7 @@ function resCard(p,ribbon){const acc=p.notes.length?p.hits/p.notes.length:0,st=s
  const recH=!rc?'':rc.first?'<div class="recn new">Primeiro registro</div>':(rc.newA||rc.newP)?`<div class="recn new">${p.quem?'Recorde da casa!':'Recorde novo!'}<small>antes: ${[rc.newA?pct(rc.prevA)+' de acerto':'',rc.newP?fmt(rc.prevP)+' pontos':''].filter(Boolean).join(' · ')}</small></div>`
   :`<div class="recn"><small>Recorde${p.quem?' da casa':''}: ${pct(rc.rec.a)} de acerto${REC[recKeyOf(songIdx)]&&(REC[recKeyOf(songIdx)][p.ins.id+':'+p.diff]||{}).por?' ('+esc(REC[recKeyOf(songIdx)][p.ins.id+':'+p.diff].por)+')':''} · ${fmt(rc.rec[duel?'d':'s'])} pontos</small></div>`;
  return`<div class="rc" style="--c:${p.ins.color}">${ribbon?`<span class="ribbon">${ribbon}</span>`:''}<h3>${p.quem?esc(p.quem)+' · ':''}${p.ins.name}${p.bot?' · rival do jogo':''}</h3><div class="sc">${fmt(duel?duelPts(p):p.score)}</div>${duel?'<div class="lb">pontos de duelo</div>':''}<div class="stars" aria-label="${st} de 5 estrelas">${starTxt(st)}</div>${showPerfeito(p)?'<div class="fc">Show perfeito! Nenhuma nota perdida.</div>':''}${recH}${pesH}
-  <dl><dt>Acertos</dt><dd>${Math.round(acc*100)}%</dd>${duel?`<dt>Pontos do jogo</dt><dd>${fmt(p.score)}</dd>`:''}<dt>Maior sequência</dt><dd>${p.max}</dd><dt>Perfeitos</dt><dd>${p.perf}</dd><dt>Notas perdidas</dt><dd>${p.miss}</dd><dt>Toques fora</dt><dd>${p.over}</dd><dt>Poderes usados</dt><dd>${p.pwUsed||0}</dd><dt>Tempo, em média</dt><dd>${tempoTxt(avg)}</dd><dt>Dificuldade</dt><dd>${DIFF[p.diff].n}</dd></dl>${trechosHtml(p)}${foraDoTempo(p)?'<p class="dica">Vale refazer a calibração.</p>':''}</div>`}
+  <dl><dt>Acertos</dt><dd>${Math.round(acc*100)}%</dd>${duel?`<dt>Pontos do jogo</dt><dd>${fmt(p.score)}</dd>`:''}<dt>Maior sequência</dt><dd>${p.max}</dd><dt>Perfeitos</dt><dd>${p.perf}</dd>${soloDe(p)!=null?`<dt>Solos</dt><dd>${Math.round(soloDe(p)*100)}%</dd>`:''}<dt>Notas perdidas</dt><dd>${p.miss}</dd><dt>Toques fora</dt><dd>${p.over}</dd><dt>Poderes usados</dt><dd>${p.pwUsed||0}</dd><dt>Tempo, em média</dt><dd>${tempoTxt(avg)}</dd><dt>Dificuldade</dt><dd>${DIFF[p.diff].n}</dd></dl>${trechosHtml(p)}${foraDoTempo(p)?'<p class="dica">Vale refazer a calibração.</p>':''}</div>`}
 function finish(){if(TUT){tutEval();return}state='end';
  const hum=players.filter(p=>p.joined),fora=hum.some(foraDoTempo),fd=hum.filter(foraDoTempo).map(tempoMed),desv=fd.length?Math.round(fd.reduce((a,b)=>a+b,0)/fd.length*200)*5:0,desvTxt=Math.abs(desv)+' ms '+(desv<0?'adiantado':'atrasado');
  const F=FESTA.run&&!TR?FESTA.run:null,flast=F&&F.i>=F.list.length-1;
@@ -2323,7 +2344,7 @@ function finish(){if(TUT){tutEval();return}state='end';
  const extra=(casaMsg?`<p class="bis">${esc(casaMsg)}</p>`:'')+(bisK>=0?`<p class="bis">O público pede bis!</p><div class="row"><button class="big" id="bisgo">Tocar o bis: ${esc(PREP[bisK].m.nome||PREP[bisK].m.titulo)}</button></div>`:'');
  if(F)F.res.push(festaRes(hum));
  const frow=F?`<p class="bis">Festa: música ${F.i+1} de ${F.list.length}</p><div class="row"><button class="big" id="again">${flast?'Ver o placar da festa':'Próxima: '+esc(nomeOf(F.list[F.i+1]))}</button><button class="ghost" id="back">${flast?'Voltar ao camarim':'Encerrar a festa'}</button></div>${flast?'':'<p id="fcont"></p>'}`:'';
- const FXA=faixas(hum.filter(p=>!p.bot).map(p=>({id:p.s,team:p.team,pts:duel?duelPts(p):p.score,hits:p.hits,notes:p.notes.length,max:p.max,perf:p.perf,over:p.over,pw:p.pwUsed||0,abaf:p.abaf||0})),duel);
+ const FXA=faixas(hum.filter(p=>!p.bot).map(p=>({id:p.s,team:p.team,pts:duel?duelPts(p):p.score,hits:p.hits,notes:p.notes.length,max:p.max,perf:p.perf,over:p.over,pw:p.pwUsed||0,abaf:p.abaf||0,solo:soloDe(p)})),duel);
  if(duel){const pts=[0,1].map(t=>Math.round(teamPts(t))),w=pts[0]===pts[1]?-1:pts[0]>pts[1]?0:1;
   overlay(`<div class="panel"><h2>${w<0?'Empate!':esc(TEAMS[w].n)+' venceu!'}</h2>
    <p class="win">${TEAMS.map((t,k)=>`<b style="--tc:${t.c}">${esc(t.n)} ${fmt(pts[k])}</b>`).join(' x ')}</p><p>${esc(song.title)}</p>${extra}

@@ -61,6 +61,11 @@ def completar(item, nomes=None):
             item["estilo"] = info["estilo"]
         else:
             item.pop("estilo", None)
+        # solos marcados pela tablatura (ferramentas/solos.py): a lista mostra "Solo"
+        if info.get("solos"):
+            item["solos"] = len(info["solos"])
+        else:
+            item.pop("solos", None)
     return item
 
 

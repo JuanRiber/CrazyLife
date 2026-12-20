@@ -1,0 +1,46 @@
+<!doctype html><meta charset="utf-8"><title>emenda</title><pre id="o"></pre>
+<script>
+// Toca a música inteira "no papel" (sem esperar o tempo real) de dois jeitos, faixa por faixa, e compara amostra por amostra:
+// A = jeito antigo (o arquivo aberto inteiro, uma fonte só); B = pedaços, postos para tocar pela própria função do jogo.
+(async()=>{
+const o=document.getElementById('o'),q=new URLSearchParams(location.search),pasta=q.get('pasta'),R=[];
+const diz=s=>{o.textContent+=s+'\n';R.push(s)};
+const manda=fim=>fetch('/__log',{method:'POST',body:JSON.stringify({emenda:true,fim,linhas:R})}).catch(()=>{});
+try{
+const real=new AudioContext({sampleRate:44100});
+let ac=real,t0=0,RATE=1,SEEK=0,srcs=[],C=null;
+/*BLOCO*/
+const SR=44100,base='musicas/'+encodeURIComponent(pasta)+'/',info=await(await fetch(base+'notas.json',{cache:'no-store'})).json();
+diz(navigator.userAgent);diz(`${pasta}: ${info.faixas.length} faixas, ${info.duracao.toFixed(1)} s, contexto a ${real.sampleRate} Hz`);
+// Três começos: um na grade de amostras e dois como o jogo produz (hora do som + 0,4 s + contagem), que caem entre amostras.
+const T0S=[3,1000*128/SR+.4+1.7321,777*128/SR+.4+2.25];
+let pior=0,piorOnde='';
+for(let j=0;j<info.faixas.length;j++){const f=info.faixas[j];
+ const ab=await(await fetch(base+encodeURIComponent(f))).arrayBuffer();ac=real;
+ let S=null;try{S=mp3Quadros(new Uint8Array(ab))}catch(e){diz(f+': erro ao ler os quadros: '+e.message)}
+ if(!S||Math.abs(S.N*1152/S.sr-info.duracao)>=3){diz(f+': não deu para cortar; o jogo abre este arquivo inteiro');continue}
+ await pedAbrir(S,0);await pedAfinar(S);
+ // Cada pedaço é aberto de novo para cada começo, como no jogo: depois de tocar, o jogo devolve a memória dele e ele não serve mais.
+ let tdec=0,mdec=0;const abre=async c=>{const t=performance.now(),p=await pedAbrir(S,c),d=performance.now()-t;tdec+=d;if(d>mdec)mdec=d;return p};
+ for(let c=0;c<S.nc;c++){const p=await abre(c);if(p!==S.c0)largar(p.buf)}
+ let ref=await real.decodeAudioData(ab.slice(0));
+ diz(`${f}: ${S.nc} pedaços de ${S.L.toFixed(3)} s; ajuste medido ${PED.lag} amostras; abrir um pedaço leva ${(tdec/S.nc).toFixed(0)} ms em média (maior ${mdec.toFixed(0)} ms)`);
+ for(const tz of T0S){const len=Math.ceil(tz*SR)+ref.length+4096,z=Math.round(tz*SR),ds=[];for(let c=0;c<S.nc;c++)ds.push(await pedAbrir(S,c));
+  let off=new OfflineAudioContext(2,len,SR);{const s=off.createBufferSource();s.buffer=ref;s.connect(off.destination);s.start(tz,0)}
+  let A=await off.startRendering();
+  off=new OfflineAudioContext(2,len,SR);const d=off.createGain();d.connect(off.destination);ac=off;t0=tz;srcs=[];
+  const P={req:[],dest:[d]};for(let c=0;c<S.nc;c++)pedTocar(P,S,0,c,ds[c]);
+  let B=await off.startRendering();ac=real;
+  let mx=0,mxI=0,se=0,ss=0,acima=0,mj=0,pico=0;
+  for(let ch=0;ch<2;ch++){const a=A.getChannelData(ch),b=B.getChannelData(ch);
+   for(let i=0;i<len;i++){const e=Math.abs(a[i]-b[i]);if(e>mx){mx=e;mxI=i}se+=e*e;ss+=a[i]*a[i];if(e>1e-4)acima++;const v=Math.abs(a[i]);if(v>pico)pico=v}
+   for(let c=1;c<S.nc;c++){const p=z+c*S.n*1152;for(let i=p-64;i<p+1200;i++){const e=Math.abs(a[i]-b[i]);if(e>mj)mj=e}}}
+  const seg=(mxI-z)/SR,pedaco=Math.floor(seg/S.L),daEmenda=seg-pedaco*S.L;
+  diz(`   começo em ${tz.toFixed(6)} s (${(tz*SR%1).toFixed(2)} de amostra): maior diferença ${mx.toExponential(2)} (${(mx*32768).toFixed(2)} passo de 16 bits) aos ${seg.toFixed(2)} s, ${daEmenda.toFixed(3)} s depois da emenda ${pedaco}; nas ${S.nc-1} emendas a maior é ${mj.toExponential(2)}; amostras com diferença acima de 0,0001: ${acima}; diferença média ${(10*Math.log10((se+1e-30)/(ss+1e-30))).toFixed(1)} dB abaixo do som; pico do som ${pico.toFixed(3)}`);
+  if(mx>pior){pior=mx;piorOnde=`${f}, começo ${tz.toFixed(4)}, aos ${seg.toFixed(2)} s`}
+  A=B=off=null}
+ ref=S=null;await new Promise(r=>setTimeout(r,400))}
+diz(`PIOR DE TODAS: ${pior.toExponential(2)} (${(pior*32768).toFixed(2)} passo de 16 bits) em ${piorOnde}`);
+await manda(true)}catch(e){diz('ERRO: '+(e&&e.stack||e));await manda(false)}
+})();
+</script>

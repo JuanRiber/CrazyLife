@@ -1,0 +1,30 @@
+# O git guarda o jogo, as ferramentas, as notas e as tablaturas.
+# Fica de fora o que é pesado e dá para baixar ou gerar de novo.
+
+# Som (as músicas e as faixas separadas): pesado demais para o git; guarde uma cópia à parte
+*.mp3
+*.wav
+*.m4a
+*.flac
+*.aac
+*.ogg
+*.aif
+*.aiff
+
+# Programas instalados e modelos baixados
+.venv/
+.venv-*/
+baixador/.venv/
+vendor/
+
+# Gerado pelo computador
+__pycache__/
+.pytest_cache/
+.DS_Store
+ferramentas/ponte_controles
+.preparo-em-pausa
+*.trava
+baixador/preparo.log
+baixador/falhas.json
+baixador/temporarios/
+baixador/.fila.pedido

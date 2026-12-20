@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DOWNloader — CrazyLife</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=New+Rocker&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #08080b; --steel: #1b1d22; --line: #2a2d33; --tung: #ffb43c; --tung2: #ff6a13;
+    --volt: #4fb3ff; --ivory: #eef1f6; --mute: #a9b0bc; --ok: #62e6ae; --err: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--ink); color: var(--ivory);
+    font: 16px/1.55 Barlow, system-ui, sans-serif; display: flex; justify-content: center; padding: 48px 20px 64px;
+  }
+  main { width: 100%; max-width: 720px; }
+  h1 {
+    font: 400 46px/1 "New Rocker", Georgia, serif; margin: 0; letter-spacing: .01em;
+    background: linear-gradient(180deg, var(--tung), var(--tung2)); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .sub { color: var(--mute); margin: 8px 0 4px; }
+  .destino { color: var(--mute); font-size: 13px; margin: 0 0 24px; }
+  .destino b { color: var(--ivory); font-weight: 500; }
+  .cond { font-family: "Barlow Condensed", sans-serif; }
+
+  form { background: var(--steel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 12px; }
+  textarea {
+    width: 100%; min-height: 84px; resize: vertical; background: var(--ink); color: var(--ivory);
+    border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font: 15px/1.45 Barlow, sans-serif; outline: none;
+  }
+  textarea:focus { border-color: var(--tung); }
+  .barra-form { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .opcoes { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; color: var(--mute); font-size: 14px; flex: 1; }
+  .opcoes label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  select, input[type=text] {
+    background: var(--ink); color: var(--ivory); border: 1px solid var(--line); border-radius: 8px;
+    padding: 6px 8px; font: 14px Barlow, sans-serif;
+  }
+  input[type=checkbox] { accent-color: var(--tung2); }
+  .botao {
+    border: 0; border-radius: 10px; padding: 11px 22px; cursor: pointer; color: #1a0d00;
+    font: 700 17px "Barlow Condensed", sans-serif; letter-spacing: .03em; text-transform: uppercase;
+    background: linear-gradient(180deg, var(--tung), var(--tung2));
+  }
+  .botao:disabled { opacity: .45; cursor: default; }
+  .botao.leve { background: transparent; color: var(--tung); border: 1px solid var(--line); padding: 7px 14px; font-size: 15px; }
+  .link { background: none; border: 0; padding: 0; color: var(--tung); cursor: pointer; font: 500 14px Barlow, sans-serif; }
+  .msg { color: var(--err); font-size: 14px; }
+  .msg:empty { display: none; }
+  .contador { color: var(--mute); font-size: 13px; }
+
+  .fila {
+    display: flex; align-items: center; gap: 12px; margin: 22px 0 8px; padding: 12px 16px;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--steel); font-size: 14px; color: var(--mute);
+  }
+  .fila .ponto { width: 9px; height: 9px; border-radius: 50%; background: var(--line); flex: none; }
+  .fila.ativa .ponto { background: var(--volt); box-shadow: 0 0 10px var(--volt); animation: pulsar 1.4s ease-in-out infinite; }
+  .fila b { color: var(--ivory); font-weight: 600; }
+  .fila .texto { flex: 1; }
+  .fila:empty { display: none; }
+
+  .topo-lista { display: flex; justify-content: space-between; align-items: baseline; margin: 26px 0 10px; }
+  .topo-lista h2 { font: 600 15px "Barlow Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); margin: 0; }
+
+  .tarefa { background: var(--steel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+  .t-titulo { font: 600 18px/1.25 "Barlow Condensed", sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .t-titulo .art { color: var(--mute); font-weight: 500; }
+  .t-info { color: var(--mute); font-size: 13px; margin-top: 2px; }
+  .progresso { height: 5px; background: var(--line); border-radius: 3px; margin-top: 10px; overflow: hidden; }
+  .progresso div { height: 100%; width: 0; background: linear-gradient(90deg, var(--tung), var(--tung2)); transition: width .3s; }
+  .t-erro { color: var(--err); font-size: 14px; margin-top: 6px; word-break: break-word; }
+  .t-link { color: var(--mute); font-size: 12px; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .musica { display: flex; align-items: center; gap: 10px; padding: 8px 0 0; flex-wrap: wrap; }
+  .musica + .musica { border-top: 1px solid var(--line); margin-top: 8px; }
+  .musica .nome { flex: 1; min-width: 200px; font: 600 17px "Barlow Condensed", sans-serif; }
+  .musica .nome .art { color: var(--mute); font-weight: 500; }
+  .chip { font: 600 13px "Barlow Condensed", sans-serif; letter-spacing: .04em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--mute); white-space: nowrap; }
+  .chip.no_jogo { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+  .chip.preparando { color: var(--volt); border-color: color-mix(in srgb, var(--volt) 45%, transparent); animation: pulsar 1.6s ease-in-out infinite; }
+  .chip.falhou, .chip.sumiu { color: var(--err); border-color: color-mix(in srgb, var(--err) 45%, transparent); }
+  .editar { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; padding-top: 8px; }
+  .editar input { flex: 1; min-width: 140px; }
+  .vazio { color: var(--mute); text-align: center; padding: 26px; border: 1px dashed var(--line); border-radius: 12px; }
+  .aviso { color: var(--mute); font-size: 12px; margin-top: 32px; text-align: center; }
+
+  @keyframes pulsar { 50% { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>DOWNloader</h1>
+  <p class="sub">Cole o link da música. Ela vira MP3 de alta qualidade e vai sozinha para o Quarteto Elétrico.</p>
+  <p class="destino" id="destino"></p>
+
+  <form id="form">
+    <textarea id="texto" placeholder="Cole um ou mais links (um por linha)…" autofocus></textarea>
+    <div class="barra-form">
+      <div class="opcoes">
+        <label>Qualidade
+          <select id="qualidade">
+            <option value="320">320 kbps (máxima)</option>
+            <option value="256">256 kbps</option>
+            <option value="192">192 kbps</option>
+            <option value="128">128 kbps</option>
+          </select>
+        </label>
+        <label id="op-preparar" hidden><input type="checkbox" id="preparar" checked> Preparar para o jogo</label>
+        <label><input type="checkbox" id="playlist"> Playlist inteira</label>
+      </div>
+      <span class="contador" id="contador"></span>
+      <button class="botao" id="btn" type="submit">Baixar</button>
+    </div>
+    <div class="msg" id="msg"></div>
+  </form>
+
+  <div class="fila" id="fila"></div>
+
+  <div class="topo-lista">
+    <h2>Downloads</h2>
+    <button class="link" id="abrir" type="button">Abrir pasta</button>
+  </div>
+  <div id="lista"><div class="vazio">Nenhum download ainda.</div></div>
+
+  <p class="aviso">Baixe apenas músicas que você tem direito de baixar.</p>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const ETAPA = { na_fila: "Na fila", comecando: "Buscando o vídeo…", baixando: "Baixando",
+                convertendo: "Convertendo para MP3…", concluida: "", erro: "Não deu certo" };
+const NO_JOGO = { no_jogo: "No jogo", preparando: "Preparando…", na_fila_preparo: "Na fila do preparo",
+                  aguardando_preparo: "Esperando preparo", falhou: "Preparo falhou", sumiu: "Arquivo sumiu" };
+const DICA = { falhou: "O preparo não terminou esta música. Veja o preparo.log na pasta do DOWNloader.",
+               sumiu: "O MP3 não está mais na pasta do jogo.",
+               aguardando_preparo: "Use “Preparar agora” para mandar para o jogo." };
+const JSON_POST = (url, corpo) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
+                                               body: JSON.stringify(corpo || {}) });
+let editando = null;   // pasta da música sendo renomeada (pausa a atualização da lista)
+let temJogo = false;
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const vel = (b) => !b ? "" : b > 1048576 ? (b / 1048576).toFixed(1) + " MB/s" : (b / 1024).toFixed(0) + " KB/s";
+const titulo = (art, nome) => art ? `<span class="art">${esc(art)} — </span>${esc(nome)}` : esc(nome);
+const links = () => ($("texto").value.match(/https?:\/\/[^\s<>"']+/g) || []);
+
+// preferências guardadas
+$("qualidade").value = localStorage.getItem("dl-qualidade") || "320";
+$("preparar").checked = localStorage.getItem("dl-preparar") !== "0";
+$("qualidade").onchange = () => localStorage.setItem("dl-qualidade", $("qualidade").value);
+$("preparar").onchange = () => localStorage.setItem("dl-preparar", $("preparar").checked ? "1" : "0");
+
+$("texto").addEventListener("input", () => {
+  const n = new Set(links()).size;
+  $("contador").textContent = n > 1 ? `${n} links` : "";
+});
+$("texto").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) $("form").requestSubmit();
+});
+
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("msg").textContent = "";
+  $("btn").disabled = true;
+  try {
+    const r = await JSON_POST("/api/baixar", { texto: $("texto").value, qualidade: $("qualidade").value,
+      playlist: $("playlist").checked, preparar: temJogo && $("preparar").checked });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.erro || "Não consegui começar.");
+    $("texto").value = ""; $("contador").textContent = "";
+    atualizar();
+  } catch (err) {
+    $("msg").textContent = err.message;
+  } finally {
+    $("btn").disabled = false;
+  }
+});
+
+$("abrir").addEventListener("click", () => JSON_POST("/api/abrir-pasta"));
+
+function htmlFila(f) {
+  if (!f || !f.jogo) return "";
+  const n = f.pendentes.length;
+  const resto = n ? ` · ${n} na fila` : "";
+  if (f.rodando || f.outro) {
+    const quem = f.outro ? " (aberto fora da fila)" : "";
+    if (f.em_pausa) return `<span class="ponto"></span><span class="texto">Em pausa: tem show rodando no jogo. Parou em${quem}: <b>${esc(f.atual || "começando…")}</b>${resto}</span>`;
+    return `<span class="ponto"></span><span class="texto">Preparando${quem}: <b>${esc(f.atual || "começando…")}</b>${resto}</span>`;
+  }
+  if (n && f.pode_preparar) {
+    return `<span class="ponto"></span><span class="texto">${n} música(s) esperando o preparo.</span>
+            <button class="botao leve" type="button" id="preparar-agora">Preparar agora</button>`;
+  }
+  return `<span class="ponto"></span><span class="texto">Preparo parado. Tudo o que foi baixado já está no jogo.</span>`;
+}
+
+function htmlMusica(m) {
+  const sit = m.jogo || "";
+  let chip = "";
+  if (m.situacao === "repetida") chip = `<span class="chip ${m.jogo === "no_jogo" ? "no_jogo" : ""}">${esc(m.motivo)}</span>`;
+  else if (sit) chip = `<span class="chip ${sit}" title="${esc(DICA[sit] || "")}">${NO_JOGO[sit]}</span>`;
+  const podeEditar = temJogo && m.pasta && m.situacao === "baixada";
+  const edicao = editando === m.pasta
+    ? `<div class="editar" data-pasta="${esc(m.pasta)}">
+         <input type="text" class="ed-art" placeholder="Artista" value="${esc(m.artista)}">
+         <input type="text" class="ed-nome" placeholder="Nome da música" value="${esc(m.nome)}">
+         <button class="botao leve" type="button" data-acao="salvar">Salvar</button>
+         <button class="link" type="button" data-acao="cancelar">Cancelar</button>
+       </div>` : "";
+  return `<div class="musica">
+      <div class="nome">${titulo(m.artista, m.nome)}</div>
+      ${chip}
+      ${podeEditar && editando !== m.pasta ? `<button class="link" type="button" data-acao="editar" data-pasta="${esc(m.pasta)}">Corrigir nome</button>` : ""}
+      ${edicao}
+      ${m.aviso ? `<div class="t-erro" style="width:100%">${esc(m.aviso)}</div>` : ""}
+    </div>`;
+}
+
+function htmlTarefa(t) {
+  if (t.status === "concluida") {
+    return `<div class="tarefa">${t.musicas.map(htmlMusica).join("")}</div>`;
+  }
+  let info = ETAPA[t.status] || t.status;
+  if (t.status === "baixando") {
+    info += ` · ${t.percentual}%`;
+    if (t.indice && t.total_itens) info += ` · faixa ${t.indice} de ${t.total_itens}`;
+    if (t.velocidade) info += ` · ${vel(t.velocidade)}`;
+  }
+  const comNome = t.nome && t.nome !== t.link;
+  return `<div class="tarefa">
+      <div class="t-titulo">${comNome ? titulo(t.artista, t.nome) : "Música nova"}</div>
+      ${comNome ? "" : `<div class="t-link">${esc(t.link)}</div>`}
+      <div class="t-info">${esc(info)}</div>
+      ${t.status === "erro" ? `<div class="t-erro">${esc(t.erro)}</div>` :
+        `<div class="progresso"><div style="width:${t.percentual}%"></div></div>`}
+    </div>`;
+}
+
+async function atualizar() {
+  let d;
+  try { d = await (await fetch("/api/estado")).json(); } catch (_) { return; }
+  temJogo = !!d.jogo;
+  $("op-preparar").hidden = !temJogo;
+  $("destino").innerHTML = temJogo
+    ? `Salvando em <b>${esc(d.destino)}</b>`
+    : `CrazyLife não encontrado. Salvando em <b>${esc(d.destino)}</b>`;
+  const f = $("fila");
+  f.className = "fila" + (d.fila && (d.fila.rodando || d.fila.outro) ? " ativa" : "");
+  trocar(f, htmlFila(d.fila));
+  if (editando) return;  // não apaga o que a pessoa está digitando
+  trocar($("lista"), d.tarefas.length ? d.tarefas.map(htmlTarefa).join("")
+                                      : `<div class="vazio">Nenhum download ainda.</div>`);
+}
+
+// Só redesenha quando muda: assim um clique não cai no meio de uma troca de botões.
+function trocar(el, html) {
+  if (el.dataset.html === html) return;
+  el.dataset.html = html;
+  el.innerHTML = html;
+}
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.id === "preparar-agora") {
+    b.disabled = true;
+    await JSON_POST("/api/preparar");
+    return atualizar();
+  }
+  const acao = b.dataset.acao;
+  if (acao === "editar") { editando = b.dataset.pasta; editando && renderAgora(); }
+  if (acao === "cancelar") { editando = null; atualizar(); }
+  if (acao === "salvar") {
+    const box = b.closest(".editar");
+    const r = await JSON_POST("/api/nome", { pasta: box.dataset.pasta,
+      artista: box.querySelector(".ed-art").value, nome: box.querySelector(".ed-nome").value });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { alert(d.erro || "Não consegui salvar."); return; }
+    editando = null;
+    atualizar();
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  const box = e.target.closest && e.target.closest(".editar");
+  if (!box) return;
+  if (e.key === "Enter") box.querySelector('[data-acao="salvar"]').click();
+  if (e.key === "Escape") box.querySelector('[data-acao="cancelar"]').click();
+});
+
+async function renderAgora() {
+  const d = await (await fetch("/api/estado")).json();
+  trocar($("lista"), d.tarefas.map(htmlTarefa).join(""));
+  const campo = document.querySelector(".editar .ed-nome");
+  if (campo) { campo.focus(); campo.select(); }
+}
+
+setInterval(atualizar, 1000);
+atualizar();
+</script>
+</body>
+</html>

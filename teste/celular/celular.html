@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Teste do celular</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; color: #eee; font: 18px -apple-system, sans-serif; touch-action: manipulation; user-select: none; -webkit-user-select: none; overflow: hidden; }
+  #painel { padding: 16px; }
+  button { font-size: 20px; padding: 14px 22px; border-radius: 12px; border: 0; background: #3aa0ff; color: #fff; }
+  #cv { position: fixed; inset: 0; width: 100%; height: 100%; display: none; }
+  .num { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div id="painel">
+  <h2>Teste do celular como controle</h2>
+  <p id="msg">Deixe o celular no mesmo Wi-Fi do Mac e toque em Começar.</p>
+  <button id="b">Começar</button>
+  <p class="num" id="info"></p>
+</div>
+<canvas id="cv"></canvas>
+<script src="relogio.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const REDE_S = +(new URLSearchParams(location.search).get('s') || 60), TOQUES = 40;
+let metro = null, toques = [], fase = 'parado';
+
+$('b').onclick = async () => {
+  $('b').style.display = 'none';
+  try { await navigator.wakeLock?.request('screen'); } catch (e) {}
+  await Relogio.ligar();
+  fase = 'rede';
+  const t0 = performance.now();
+  const tick = setInterval(() => {
+    const a = Relogio.amostras.map(x => x.rtt).sort((x, y) => x - y);
+    const p = q => a.length ? a[Math.min(a.length - 1, Math.floor(q * a.length))].toFixed(0) : '-';
+    const falta = Math.max(0, REDE_S - (performance.now() - t0) / 1000);
+    $('msg').textContent = `Parte 1 de 2: medindo o Wi-Fi. Não precisa fazer nada. Faltam ${falta.toFixed(0)} s.`;
+    $('info').innerHTML = `ida e volta: mediana ${p(.5)} ms · 95% até ${p(.95)} ms · pior ${p(1)} ms<br>${a.length} medidas`;
+    if (falta <= 0) {
+      clearInterval(tick);
+      Relogio.enviar({ t: 'resultado', quem: 'celular', fase: 'rede', ua: navigator.userAgent, amostras: Relogio.amostras });
+      parte2();
+    }
+  }, 250);
+};
+
+function parte2() {
+  fase = 'toques';
+  $('msg').innerHTML = 'Parte 2 de 2: no Mac, toque em <b>Começar metrônomo</b>. Depois toque na tela do celular quando cada bolinha cruzar a linha (junto com o clique do Mac). São ' + TOQUES + ' toques.';
+  Relogio.aoMetronomo = m => { metro = m; iniciarTela(); };
+  Relogio.enviar({ t: 'estado' });
+}
+
+function iniciarTela() {
+  const cv = $('cv');
+  cv.style.display = 'block';
+  const dpr = devicePixelRatio || 1;
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  const erros = [];
+  cv.addEventListener('touchstart', e => {
+    e.preventDefault();
+    if (toques.length >= TOQUES) return;
+    const local = horaDoEvento(e), serv = Relogio.servidor(local);
+    if (serv < metro.inicio - 400) return;
+    const b = batidaMaisPerto(serv, metro.inicio, metro.bpm);
+    const t = { n: toques.length, local, serv, desvio: Relogio.desvio, k: b.k, erro: b.erro };
+    toques.push(t); erros.push(b.erro);
+    Relogio.enviar({ t: 'toque', quem: 'celular', n: t.n, serv, k: b.k });
+    if (toques.length === TOQUES) {
+      Relogio.enviar({ t: 'resultado', quem: 'celular', fase: 'toques', ua: navigator.userAgent, bpm: metro.bpm, inicio: metro.inicio, toques, amostras: Relogio.amostras.slice(-400) });
+      Relogio.aoSalvo = () => { cv.style.display = 'none'; $('msg').textContent = 'Pronto! Pode voltar para o Mac.'; $('info').textContent = ''; };
+    }
+  }, { passive: false });
+  (function quadro() { desenharNotas(cv, metro.inicio, metro.bpm, erros); if (toques.length < TOQUES) requestAnimationFrame(quadro); })();
+}
+</script>
+</body>
+</html>

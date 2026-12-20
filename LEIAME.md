@@ -1,0 +1,350 @@
+# Quarteto Elétrico
+
+Jogo de ritmo para até 6 pessoas na mesma banda (guitarra, baixo, teclado, bateria, voz e sintetizador), ou dois times de até 4 num duelo. Voz e sintetizador só aparecem nas músicas que têm esses instrumentos (veja "Voz e sintetizador").
+
+## Jogar
+
+Dê dois cliques em **jogar.command**. O jogo abre no navegador. Para parar, feche a janela do Terminal que abriu junto.
+
+Há quatro dificuldades: Fácil, Médio, Difícil e Expert.
+
+| | Fácil | Médio | Difícil | Expert |
+|---|---|---|---|---|
+| Pistas | 4 | 4 | 5 | 5 |
+| Notas | só as do tempo | + contratempo | quase todas | todas |
+| Menor espaço entre notas | 0,36 s | 0,18 s | 0,085 s (bateria 0,13 s) | 0,07 s (bateria 0,10 s) |
+| Acordes (nota dupla) | não | não | só no tempo e no contratempo | todos |
+| Tempo que a nota leva para descer | 2,1 s | 1,7 s | 1,4 s | 1,15 s |
+
+O galope do metal (semicolcheias a 164 bpm, 0,09 s entre notas) cabe no Difícil e no Expert. O que fica só no Expert: os acordes fora do tempo e do contratempo, as notas ainda mais juntas e, na bateria, as viradas e o chimbal mais rápidos. Na bateria do Médio, o espaço mínimo é 0,13 s, para o contratempo do suingue não sumir. Nas músicas com chart do Rock Band, as notas que o chart só tem no Expert também ficam só no Expert.
+
+No Difícil e no Expert, cada instrumento tem cinco pistas: no teclado, A S J K L (na bateria, o A é o bumbo). No Fácil e no Médio são só quatro pistas, A S J K: as notas da quinta pista (a mais aguda da frase; o prato, na bateria) passam para a quarta. Para mais de uma pessoa no mesmo teclado, cada uma escolhe outras teclas no cartão do instrumento: Q W E R T, Z X C V B ou Y U I O P. Controles de videogame também funcionam (aperte um botão para entrar). Todos usam o mesmo mapa, como no Guitar Hero: L2, L1, R1, R2 e ✕ no PlayStation; LT, LB, RB, RT e A no Xbox e no 8BitDo Ultimate; ZL, L, R, ZR e B no Switch. No camarim, o direcional para cima e para baixo troca de instrumento, e para os lados muda a dificuldade. Teclado e controle valem ao mesmo tempo no mesmo instrumento, então dá para trocar de um para o outro quando quiser.
+
+**Um mapa só, tolerante (19/12/2026, noite).** A usuária relatou que um controle não seguia o mapa dos outros (não deu para saber qual: nenhum estava ligado na hora). Agora, em todo controle, a 5ª pista vale no botão de baixo e também no da direita (`PAD_LANES` = 6, 4, 5, 7 e 0 ou 1), e o poder no de cima e também no da esquerda (`PAD_PWS` = 3 ou 2, em `padPwsOf`). Isso cobre controles que trocam A com B ou X com Y (Nintendo, 8BitDo, genéricos). O 8BitDo sem mapa ganhou os outros dois botões da frente no `RAW_MAPS`. Os mapas personalizados salvos foram apagados de novo (marca `qe-controles-padrao` = 2). Só o Joy-Con deitado, sozinho, tem mapa próprio, porque não tem os quatro botões de cima.
+
+**Mapa padrão para todo controle.** Todo controle entra direto com o mapa do PS4: L2 L1 R1 R2 e ✕ nas pistas. A 5ª pista é sempre o botão de baixo, o lugar do ✕ do DualShock (no Xbox LT LB RB RT A, no Switch ZL L R ZR B; a ponte do Mac põe o B da Nintendo nessa posição). No Switch (Pro e par de Joy-Con), a 5ª pista aceita o B (de baixo, posição do ✕) e também o A (`PAD_LANES_NIN`). Controle desconhecido mostra os nomes do PS4, sem abrir configuração. Os mapas personalizados salvos antes de 19/12/2026 voltaram ao padrão uma vez (marca `qe-controles-padrao` no navegador); personalizar continua possível pelo botão. Controle genérico que o Firefox não reconhece também entra no padrão: o jogo traduz sozinho (`padGenerico`), nas duas ordens comuns de botões (até 14, do tipo DirectInput; 15 ou mais, do tipo 8BitDo/Switch), com o gatilho que chega como eixo valendo LT e RT e o direcional em "hat" valendo as setas. Num controle raro com outra ordem, alguma pista pode cair trocada; aí vale o "Personalizar um controle".
+
+**Analógicos não valem (19/12/2026).** Os analógicos de todo controle são ignorados: não entram num lugar, não navegam no camarim e não tocam. Só as setas (direcional) movem a interface. Num controle sem mapa padrão, o eixo que descansa perto do meio (analógico) não vira botão nenhum em `padAxes`; continuam valendo o direcional que chega como "hat" e o gatilho que chega como eixo. No 8BitDo sem mapa, o eixo 0 só vale como direcional se for mesmo um "hat" (solto fora de -1..1).
+
+**Teclas e botões personalizados.** As teclas e os botões acima são o padrão. Em **Controles e ajustes → Teclas e botões** dá para trocar cada um dos quatro conjuntos de teclas e o mapa de cada modelo de controle: clique em Personalizar e aperte, uma de cada vez, as cinco pistas (da esquerda para a direita) e o poder. O jogo recusa uma tecla que já está em outro conjunto ou repetida na mesma lista, e o Start do controle (que pausa). Fica guardado no navegador (`qe-teclas` e `qe-controles`), e "Voltar ao padrão" desfaz. O mapa de controle vale para o modelo (o nome que o navegador dá a ele), então dois controles iguais usam o mesmo mapa. Isso também resolve controle que o navegador não reconhece, em que os botões padrão não funcionam: os botões passam a ser os que você apertou nele. Esc (teclado) e Start (controle) continuam pausando. **Controle que o navegador não reconhece** (comum no Firefox: controles genéricos USB e Bluetooth e alguns Xbox e Switch, que chegam sem o "mapeamento padrão") abre a configuração sozinho no primeiro botão: nele valem botões, gatilhos e direcional, mesmo quando o navegador os entrega como eixo, e há um sétimo passo para o botão de pausa. **Switch no Firefox:** o Firefox diz que o controle do Switch tem o mapa padrão, mas passa os botões na ordem crua do relatório do controle (o remapeador dele para o Switch não reordena nada). O jogo reordena com uma tabela fixa (`SW_PRO`, `SW_PAR`, `SW_JL1`, `SW_JR1` no `index.html`), e o Switch entra direto com o mesmo mapa do Xbox e do PlayStation: ZL, L, R, ZR e B nas pistas, X no poder, + pausa. Com os dois Joy-Con ligados, o jogo junta os dois num controle só, "Joy-Con (L+R)", para uma pessoa. Um Joy-Con sozinho joga deitado: ◀ SL SR ▶ e ▼ nas pistas, ▲ no poder, + ou − pausa. A ordem crua veio da documentação do relatório do controle e do defeito do Firefox no Windows; ainda não foi conferida com um controle de verdade no Mac. Se algum botão vier trocado, "Personalizar um controle" continua valendo. Em **Controles e ajustes → Ver o que o navegador recebe** aparece cada controle que chegou, com os botões e eixos apertados na hora: serve para saber se um controle chega ao jogo. **Switch no Mac:** o Firefox tem um defeito aberto ([bug 2082306](https://bugzilla.mozilla.org/show_bug.cgi?id=2082306)) em que o Pro Controller por Bluetooth não chega à página; use o cabo USB. Os Joy-Con só conectam por Bluetooth e devem ter o mesmo problema. **PlayStation:** o DualShock 4 chega com o mapa padrão no Firefox desde a versão 70 (também no Mac), e o DualSense (PS5) desde a 152; com eles valem L2, L1, R1, R2 e ✕. Num Firefox mais antigo o DualSense chega sem o mapa e abre a configuração. Lá, L2 e R2 chegam como botão e como eixo ao mesmo tempo: fica o primeiro, e o outro não conta como a próxima pista. Não use o botão PS: no Mac ele abre o Launchpad. No camarim, um botão do direcional que virou pista deixa de trocar instrumento ou dificuldade naquele controle.
+
+**Ponte dos controles da Nintendo.** No Mac, o Firefox não recebe Joy-Con nem Pro Controller por Bluetooth (o Mac recebe, mas não repassa). O `jogar.command` liga uma ponte, `ferramentas/ponte_controles.swift` (compilada sozinha na primeira vez, com o Swift do Mac), que lê esses controles pelo macOS e passa o estado ao jogo em `http://127.0.0.1:8770/`. O macOS junta o Joy-Con esquerdo com o direito num controle só, e cada par entra no jogo como "Joy-Con (L+R)", no mesmo mapa do Xbox e do PlayStation (ZL L R ZR B nas pistas, X no poder, + pausa). Quando o navegador já recebe um tipo de controle da Nintendo (no Chrome, por exemplo, ou por cabo), ficam os do navegador e a ponte é ignorada só para esse tipo (Joy-Con ou Pro), para ninguém contar em dobro. Em "Ver o que o navegador recebe", esses controles aparecem com "(pela ponte dos controles da Nintendo)".
+
+**Cada Joy-Con como um controle (19/12/2026).** A ponte manda o tipo de cada controle (campo `t`): o par junto, o Pro Controller e também um Joy-Con sozinho, esquerdo ou direito. O Joy-Con sozinho entra no jogo como um controle à parte e joga deitado (◀ SL SR ▶ e ▼ nas pistas, ▲ no poder, + ou − pausa); o cartão diz "Joy-Con esquerdo" ou "Joy-Con direito". Assim quatro Joy-Con podem ser quatro pessoas. **Falta conferir com um Joy-Con sozinho de verdade:** o jogo foi testado com uma ponte simulada, e o mapa dos botões segue os nomes que o macOS costuma dar (A embaixo, X à direita, B à esquerda, Y em cima, com o Joy-Con deitado). O macOS entrega o Joy-Con sozinho quando só um dos dois está ligado; com os dois ligados ele junta o par (no iPhone, segurar juntos o botão de captura e o Home por alguns segundos separa o par; no Mac isso não foi conferido). Para ver o que o Mac entrega de cada controle, botão por botão, rode `ferramentas/ponte_controles --ver` no Terminal (só mostra, não abre a porta; Ctrl+C para sair). Se algum botão do Joy-Con sozinho cair na pista errada, "Personalizar um controle" resolve: todo botão chega ao jogo, mesmo um que a ponte não conheça. O analógico do Joy-Con sozinho não vale para nada, como nos outros controles.
+
+**A ponte e a porta 8770.** A ponte só escuta neste computador (127.0.0.1). Se a porta estiver ocupada, ela tenta por 8 segundos, avisa e sai. Uma ponte antiga que fique aberta com outro nome segura a porta, e o jogo continua falando com a antiga: em 19/12/2026 havia uma assim (`./ponte`, de um teste), e por isso o `jogar.command` agora fecha qualquer ponte que esteja na porta 8770 antes de ligar a nova. Para conferir quem está na porta: `lsof -nP -iTCP:8770 -sTCP:LISTEN`.
+
+**Quantos controles (19/12/2026).** O jogo aceita um controle por lugar: na Banda, um por instrumento da música (até 6); no Duelo de times, até 8 (4 em cada time). Quem aperta um botão e não acha lugar vê o motivo no camarim. O Firefox entrega todos os controles ligados; só o Chrome e os navegadores feitos sobre ele param em 4 (o camarim avisa só neles; antes o aviso aparecia também no Firefox, errado), e os controles que vêm pela ponte não entram nessa conta. O cartão mostra o número do controle pela ordem entre os ligados ("No controle 2"), e não mais o número interno (os da ponte apareciam como 17, 18). Um controle da ponte que cai no meio da música agora volta sozinho para o mesmo lugar, e no camarim libera o lugar (antes não voltava, e o lugar ficava preso num controle desligado): o jogo confere a cada quadro quem apareceu e quem sumiu, porque a ponte não avisa (`padVisto` em `pollPads`).
+
+Testado no Firefox com controles simulados (`ferramentas/teste_firefox/teste_controles.js`; por exemplo `rodar.sh ctl 200 "index.html?pads=8&duelo=1&musica=Brandy"`, e com Joy-Con pela ponte simulada `"index.html?pads=1&ponte=8796&cena=LRLR&musica=Brandy"`; resumo com `analisa_controles.py`): 6 e 8 controles na Banda, 8 no Duelo, 4 Joy-Con sozinhos com 1 e com 4 controles comuns, 2 pares com um Pro, e pares vindos de uma ponte antiga. Em todos, cada controle ficou num lugar só dele, todos acertaram notas ao mesmo tempo, qualquer um pausou e voltou, e o controle que caiu voltou para o mesmo lugar. O teste simula os controles dentro da página, então prova o jogo, não o navegador: 5 ou mais controles de verdade ao mesmo tempo não foram testados (o simulador de controles do próprio Firefox só funciona na automação da Mozilla).
+
+Para não travar, prefira controles com fio ou com receptor próprio; com muitos controles no Bluetooth pode haver atraso ou queda (não medido aqui), de preferência sem fone ou caixa Bluetooth junto. Se um controle desconecta no meio da música, o show pausa e avisa de quem é. Ao reconectar, o controle volta para o mesmo lugar: aperte Start para continuar.
+
+### O camarim
+
+- **Lembra da última vez:** o modo (Banda ou Duelo), a música, a dificuldade e as teclas de cada lugar, e em que lugar cada controle estava. Quem estava sentado não é lembrado: cada pessoa entra de novo apertando uma tecla ou um botão, e cai no lugar de antes.
+- **Lista de músicas:** dá para buscar por artista ou nome, ordenar (artista, título, duração, suas estrelas ou origem das notas) e marcar favoritas na estrela do cartão. As favoritas vêm primeiro; "Só favoritas" esconde as outras.
+- **Prévia:** com o mouse parado meio segundo num cartão, tocam 20 segundos da música. Dá para desligar em "Tocar um trecho ao passar o mouse". As prévias ficam em `musicas/<pasta>/previa.mp3`; o preparo cria a de cada música nova, e `.venv/bin/python ferramentas/previas.py` cria as que faltarem (precisa do ffmpeg).
+- **Pelo controle:** depois de entrar, △ e □ (Y e X no Xbox) passam para a música seguinte e a anterior, e Start começa o show. Na tela final, Start toca de novo e Select volta ao camarim. No 8BitDo pelo Firefox, só o botão de cima (música seguinte) está mapeado.
+- **Como jogar:** seis cartões curtos embaixo do botão de começar (notas, teclado, controle, poderes, duelo e calibração). O texto completo continua em "Controles e ajustes".
+
+### Durante o show
+
+- **Voltar da pausa:** a tela conta 3, 2, 1 antes de a música seguir.
+- **Pausa longa do instrumento:** quando a sua parte fica 6 segundos ou mais sem notas, a pista mostra "Guitarra volta em 8 s".
+- **Dica do poder:** enquanto ninguém tiver soltado um poder neste navegador, a pista mostra qual botão apertar quando há um poder na fila.
+
+### Onde você errou
+
+Na tela final, cada cartão tem um gráfico do acerto ao longo da música, em 16 trechos: verde (90% ou mais), amarelo (60% ou mais) ou vermelho. O trecho com menos acerto fica contornado e aparece escrito ("Onde mais errou: de 1:20 a 1:35").
+
+### Treinar um trecho
+
+- Na **pausa**, "Treinar este trecho" repete os 12 segundos antes da pausa e os 4 depois, a 75% da velocidade.
+- Na **tela final** (modo Banda), "Treinar onde mais errou" faz o mesmo com o pior trecho.
+- O trecho volta ao começo sozinho, e o aviso no alto mostra o acerto da última volta. Na pausa do treino dá para escolher 60%, 75% ou 100% da velocidade, tocar a música inteira ou voltar ao camarim.
+- Mais devagar, o som fica mais grave (as faixas tocam em rotação mais lenta). No treino não há poderes e nada entra em recorde.
+
+### Modo Festa
+
+Várias músicas seguidas, sem voltar ao camarim, com placar somado no fim.
+
+- Em "Escolha a música", clique em **Montar festa** e depois nas músicas, na ordem em que vão tocar (até 6). Clicar de novo tira a música. **Sortear 3** escolhe três ao acaso.
+- O botão de começar vira "Começar a festa". Entre os shows, a próxima música começa sozinha em 15 segundos; "Esperar" para a contagem.
+- No fim aparece o placar da festa: pontos de cada música e quem somou mais. No Duelo, ganha o time que venceu mais músicas; empate em músicas é decidido pelos pontos somados.
+- Os recordes de cada música continuam sendo guardados normalmente. Voltar ao camarim no meio encerra a festa.
+- A lista da festa fica guardada para a próxima vez.
+
+### Turnê
+
+Em "Escolha a música", o botão **Turnê** mostra as músicas preparadas em ordem de dificuldade (notas por segundo), divididas em casas de show de 5: Garagem do vizinho, Bar da esquina, Festa da faculdade, Teatro da cidade, Festival de verão e Estádio lotado.
+
+- Todas as músicas já estão liberadas: as casas só agrupam as músicas e mostram quantas já têm 3 estrelas ou mais.
+- A última música de cada casa é o **bis**.
+- Quando um show libera o bis, a tela final mostra "O público pede bis!" com um botão que carrega o bis e começa sozinho.
+- A turnê é só um jeito de ver a lista. O progresso vem dos recordes, então apagar os recordes zera a turnê.
+
+### Show perfeito, plateia e velocidade das notas
+
+- **Show perfeito:** acertar todas as notas sem nenhum toque fora. Aparece na tela final e fica marcado no cartão da música.
+- **Plateia:** ela grita a cada 50 notas seguidas e no fim de um bom show; o título da tela final muda com o resultado da banda.
+- **Velocidade das notas:** em "Controles e ajustes", Normal, Rápida ou Muito rápida. As notas descem mais rápido e ficam mais espaçadas; o momento de apertar não muda.
+
+### Rival do jogo
+
+No Duelo, um lugar vago tem o botão **Pôr rival do jogo**: o próprio jogo toca aquele lugar, solta poderes, ataca e às vezes abafa um ataque. Assim dá para duelar sem outra pessoa. Clicar de novo troca o nível: tranquilo (acerta uns 72% das notas), afiado (87%) ou fera (96%); a dificuldade das notas dele é a do cartão. O rival não entra em recorde nem ganha faixa. Os números ficam em `BOTA`, no `index.html`.
+
+### Aprender a tocar
+
+No camarim, o botão **Aprender a tocar** abre um tutorial de cerca de 1 minuto, para uma pessoa, no Fácil. São quatro passos: nota, nota longa, frase de estrelas e soltar o poder (no teclado e na bateria, que não têm nota longa, são três). Cada passo repete até dar certo; depois de 2 repetições aparece "Pular este passo", e a pausa (Esc ou Start) também deixa pular. Na primeira vez que o jogo abre, um aviso no alto do camarim oferece o tutorial. Nada do tutorial entra em recorde.
+
+### Recordes e estrelas
+
+O jogo guarda o melhor resultado de cada música, por instrumento e dificuldade: o maior acerto (com as estrelas: 5 a partir de 95%, 4 de 85%, 3 de 70%, 2 de 50%), a maior pontuação e a maior sequência. Os pontos do modo Banda e os pontos de duelo ficam em recordes separados. O recorde é da casa, sem nome de pessoa.
+
+- O cartão de cada música mostra o melhor resultado ("Melhor: ★★★★☆ baixo, Difícil").
+- Com a música escolhida, o cartão do seu instrumento mostra o seu alvo naquela dificuldade.
+- A tela final avisa "Recorde novo!" e mostra o valor anterior.
+- Só conta show que chegou ao fim. "Usar minha música" não guarda recorde.
+- Os recordes ficam no navegador deste computador (some se os dados do navegador forem apagados). Para zerar: **Controles e ajustes**, botão **Apagar recordes**.
+
+### Adiantado ou atrasado
+
+Em cada acerto que não é Perfeito, o texto diz o lado: "Boa · cedo" ou "Ok · tarde". Embaixo da pista, à direita, uma régua pequena mostra os últimos toques: o risco do meio é a nota, tracinho à esquerda é cedo (azul), à direita é tarde (laranja). Na tela final, cada cartão mostra a média ("22 ms atrasado"). Se a média de alguém passa de 30 ms, aparece a dica de refazer a calibração, com o botão. Para esconder o marcador: **Controles e ajustes**, opção **Mostrar adiantado/atrasado**.
+
+### Destaques no fim do show
+
+Com duas pessoas ou mais, cada uma pode sair com uma faixa (no máximo uma por pessoa):
+
+- **Destaque da noite** (Banda) ou **Destaque do time** (Duelo, em time com mais de uma pessoa): mais pontos.
+- **Mais preciso**, **Maior sequência**, **Só Perfeitos** (maior parte dos acertos em Perfeito), **Mão firme** (menos toques fora), **Mestre dos poderes** (mais poderes usados) e, no Duelo, **Muralha** (mais ataques abafados).
+
+Cada faixa só sai para quem foi de fato o melhor do palco naquele critério, sozinho na frente; ela não desce para o segundo colocado. Quem ganha mais de uma fica com a de maior folga.
+
+### Duelo de times
+
+No alto do palco, escolha **Duelo de times**: dois times (Faísca e Trovão), de 1x1 a 4x4, no mesmo computador. Cada time escolhe seus instrumentos, sem repetir dentro do time; os dois times podem ter o mesmo instrumento. Quem entra por tecla ou controle cai no time com menos gente, e o show só começa com os times do mesmo tamanho. Para 4x4 são 8 pessoas: os quatro conjuntos de teclas mais quatro controles.
+
+Vence o time com mais **pontos de duelo**. Cada pessoa ganha até 100.000 pelo quanto acertou da sua parte, em qualquer dificuldade, então qualquer instrumento e qualquer dificuldade podem ganhar. A Sintonia (todo o time com 10 seguidas) dobra só os pontos daquele time. No meio do topo da tela, o cabo de guerra mostra quem está na frente.
+
+Cada dificuldade compensa de um jeito: quem escolhe mais difícil erra mais, então cada erro pesa menos; quem escolhe mais fácil erra menos, então ganha poder mais rápido.
+
+| | Fácil | Médio | Difícil | Expert |
+|---|---|---|---|---|
+| Máximo de pontos de duelo | 100.000 | 100.000 | 100.000 | 100.000 |
+| Quanto pesa cada nota errada (ou acerto imperfeito) | inteira | 85% | 70% | 60% |
+| Rapidez para encher a barra de poder | +30% | +15% | normal | normal |
+
+O acerto é contado nota a nota (Perfeito vale a nota inteira, Boa 70%, Ok 40%, erro nada, e as notas longas pelo tempo segurado), sem o multiplicador: assim uma parte com mais notas não pesa mais que outra. Por exemplo: 90% de acerto no Fácil dá 90.000; 85% no Difícil dá 89.500; 80% no Expert dá 88.000. Durante o show, só contam as notas que já passaram. Os pontos que a Sintonia e os poderes somam por cima contam igual para todos. Os valores ficam em `DIFF_ERRO` e `DIFF_ENERGIA`, no `index.html`, para ajustar depois de jogar.
+
+### Poderes
+
+As notas em estrela formam frases de energia: acerte a frase inteira para encher a barra do time. Quando ela enche, sai um poder sorteado do instrumento de quem completou a frase, e ele entra na fila do time (até 3, com ícones no canto do time). Botão de poder: Espaço (A S J K L), 1 (Q W E R T), Shift esquerdo (Z X C V B), 0 (Y U I O P) ou o botão de cima do controle. Um toque solta o primeiro poder da fila: a ajuda vale para o seu time e o ataque vai para o outro (só no Duelo). Segurar 1 segundo passa o primeiro para o fim da fila. Todo ataque pode ser abafado, gastando o primeiro poder da fila. Com uma ajuda ativa, a pista do time fica elétrica (raios nos trilhos, notas e chamas azuis). Os detalhes estão em [PODERES.md](PODERES.md).
+
+### Notas longas
+
+Na guitarra e no baixo, algumas notas têm uma cauda: acerte a nota e continue segurando a tecla até a cauda acabar. Segurar vale 50 pontos por segundo (vezes o multiplicador). Soltar antes da hora só para de pontuar; não quebra a sequência. Teclado e bateria não têm notas longas. Nas dificuldades mais fáceis há mais notas longas, porque há mais espaço entre as notas.
+
+Para marcar as notas longas em músicas que já estavam preparadas, sem mudar nenhuma nota:
+
+```
+.venv/bin/python ferramentas/sustentar.py
+```
+
+### Voz e sintetizador
+
+Nas músicas preparadas a partir de dezembro de 2026, a voz e o sintetizador têm lugar próprio na banda, ao lado dos quatro de sempre. O sintetizador é a faixa que o Demucs chama de "other": synths, cordas, metais e o que mais não for guitarra, piano, baixo, bateria ou voz. Cada música mostra só os lugares que tem: o cartão da música traz os ícones, e no camarim os cartões de voz e sintetizador aparecem só quando a música tem esses instrumentos. Um instrumento que quase não soa na música (menos de 15% da energia da faixa mais forte) não vira lugar: a faixa dele toca sozinha. Assim, uma música pop ou eletrônica sem guitarra nem piano ainda tem baixo, bateria, voz e sintetizador para quatro pessoas.
+
+A voz tem notas longas, como guitarra e baixo. Poderes da voz: Afinação perfeita e Harmonia (ataques: Microfonia e Notas fantasma). Do sintetizador: Levada e Contagem (ataques: Fuzz e Acorde trocado). No Duelo, cada time continua com até 4 pessoas, escolhidas entre os instrumentos que a música tem.
+
+As músicas preparadas antes disso continuam com quatro lugares, e as notas delas não mudam. Para dar voz e sintetizador a uma delas (separa de novo com o Demucs, alguns minutos por música; as notas de guitarra, baixo, teclado e bateria ficam como estão, inclusive as de tablatura):
+
+```
+.venv/bin/python ferramentas/voz_synth.py <pasta-da-musica>
+```
+
+Sem nome de pasta, faz todas. Nas músicas sem piano, em que a voz tocava no lugar do teclado, as notas desse lugar passam para a voz (sem as que eram de outros instrumentos, nos trechos sem canto) e o teclado fica desativado; depois disso, `aplicar_tab_banda.py` e `pistas_som.py` não mexem mais na voz dessa música. O arquivo anterior fica em `notas.antes-voz-synth.json`.
+
+### Músicas sem teclado
+
+Nas músicas preparadas antes da voz e do sintetizador terem lugar próprio: quando o preparo não acha uma faixa de piano ou teclado na música, o lugar do teclado fica desativado nela: a pista aparece vazia, com um aviso, e apertar as teclas não conta erro. O som dessa faixa (a voz, em geral) toca sozinho. O cartão do teclado no camarim avisa antes de começar.
+
+### Calibrar som e tela
+
+TV, caixa Bluetooth e alguns monitores atrasam o som ou a imagem. No camarim, abra **Controles e ajustes** e clique em **Calibrar som e tela**. São duas partes: primeiro você aperta junto com os cliques, depois aperta quando a bolinha cruza a linha. Cada parte acaba sozinha quando há 8 toques regulares (os dois primeiros são aquecimento), em uns 7 segundos; a régua embaixo mostra se os toques estão juntos ou espalhados. No fim aparece o resultado, ao lado dos valores de antes: **Usar estes valores** (ou Enter) ou **Medir de novo**. Refaça se trocar de TV, caixa de som ou controle.
+
+Sem calibrar: quando alguém termina uma música tocando mais de 30 ms adiantado ou atrasado, a tela de resultado oferece **Corrigir o atraso**, que acerta o atraso do som com um clique, pelo que o jogo mediu nos próprios acertos.
+
+### Se o jogo engasgar
+
+**Tela de alta densidade (20/12/2026).** O teste anterior era em 1366x683 @1. Em 1280x644 @2 (como o MacBook; `QE_TESTE_DPR=2 MOZ_HEADLESS_WIDTH=2880 MOZ_HEADLESS_HEIGHT=1620 rodar.sh ...`) o quadro custava 30 ms: palco completo 21, sem fachos 14, sem fachos nem fumaça 5, cada pista 4. O ajuste antigo levava quase um minuto para compensar, e cada troca de resolução dá um soquinho de 0,2 a 0,3 s (o `fit()` refaz o palco). Agora (`leveIni`, `leveGuarda`, `ajustaResolucao`): com 3 pistas ou mais o show já começa mais leve; a cada 45 quadros o jogo mede o tempo do próprio desenho; se passa de 11 ms (ou há quadros lentos em duas janelas seguidas), tira fachos e fumaça de uma vez e depois desce a resolução num passo calculado para o desenho caber em 9 ms. O resultado vale por número de pistas e fica 12 horas em `qe-leve`. Medido: quadros lisos de 88% para 98%. O teste roda sem placa de vídeo; no Firefox de verdade o custo pode ser menor, e aí o jogo mantém mais resolução.
+
+**Muitos jogadores (19/12/2026).** Medido no Firefox com 4 controles simulados tocando juntos (`rodar.sh ... "index.html?teste=1&musica=Not%20There&ate=60&tocam=4"`): o desenho do quadro ia de 8 ms (1 pista) a 17 ms (4 pistas), acima dos 16,7 ms de um quadro. A parte mais pesada era o palco do fundo (7 a 8 ms), quase todo dos fachos de luz; cada pista custa uns 2 ms. Agora o jogo deixa o palco leve sozinho quando mais de 8% dos quadros passam de 20 ms: primeiro tira os fachos de luz, depois a fumaça, e só então baixa a resolução, aos poucos. Guarda o nível para cada número de pistas (`QPN`). Resultado com 4 jogadores: quadros lisos (até 20 ms) de 83–87% para 98%. Desenhar a luz numa tela à parte em meia resolução foi tentado e não ajudou: juntar essa tela de volta custava o mesmo. `QETEST.partes(n)` mede palco, cada pista e o quadro inteiro.
+
+**O preparo pausa sozinho durante o show (20/12/2026).** Preparar músicas enquanto se joga era a causa mais forte de engasgo. Agora o jogo cuida disso: quando o show começa, o preparo (a fila do DOWNloader ou o `preparar.command`) fica congelado, e continua do ponto em que parou quando o show acaba (tela final ou volta ao camarim). Conta como show: tocando, em pausa, no treino, no tutorial e a festa inteira, com os intervalos. Quem faz isso é o servidor do jogo, `ferramentas/servidor_jogo.py`, aberto pelo `jogar.command` no lugar do servidor simples de antes: a página avisa a cada 5 s que há show; se os avisos param por 15 s (navegador fechado ou travado), o preparo é solto. Fechar o jogo também solta, e abrir o jogo solta um preparo que tenha ficado congelado numa queda. Só o `preparar.py` desta pasta e os filhos dele são congelados. Enquanto isso, `baixador/fila.py` e a tela do DOWNloader mostram "Em pausa: tem show rodando no jogo". O preparo congelado continua na memória (1,6 a 2,5 GB); o que engasgava era o processador. Se um preparo ficar parado sem motivo: `/usr/bin/python3 ferramentas/servidor_jogo.py --soltar`. Só vale abrindo o jogo pelo `jogar.command`. Testado com um preparo de mentira (congela pai e filho, não toca no preparo de outra pasta, solta no fim, solta sozinho sem avisos e ao fechar: `baixador/testes/test_pausa_no_show.py`) e, no jogo aberto, com o aviso chegando no show, na pausa e no tutorial e parando no camarim. **Não foi medido** com um preparo de verdade rodando durante um show; a medida de engasgo de 19/12 não foi repetida. O desenho está em `docs/2026-12-20-pausar-preparo-no-show.md`.
+
+**Por que o preparo pesa.** Foi a causa mais forte de engasgo que apareceu nas medidas. A fila do baixador (e o `preparar.py`) usa até 4 ou 5 dos 8 núcleos do computador (em média, 2,5) e de 1,6 a 2,5 GB enquanto prepara cada música, uns 6 minutos por música. No teste de 19/12/2026, tocando uma música de 4 minutos com a fila rodando, 40 quadros levaram 50 ms ou mais (o pior, 234 ms), todos em momentos em que a fila usava mais de um núcleo inteiro. Com o computador livre, a mesma música teve 4 quadros de 50 ms e nenhum acima disso depois da primeira nota. Foi uma rodada só com a fila ligada, então a ligação é provável, não provada; o que não pesou foi a memória: com a música aberta inteira (630 MB) e o computador livre, a tela também não engasgou. Para saber se a fila está rodando: `baixador/.venv/bin/python baixador/fila.py`.
+
+**Memória.** O jogo guarda só os MP3 das faixas da música (30 a 60 MB) e abre o som em pedaços de 12 segundos, uns 12 segundos antes de cada um tocar. Cada pedaço é devolvido assim que acaba de tocar. Quem devolve é o jogo (`largar`, no index.html), porque o navegador não faz isso sozinho: no Firefox, sem a devolução, a página ia de 250 a 630 MB ao longo de uma música de 4 minutos, chegando ao mesmo que a música aberta inteira ocupa. Medido no Firefox numa música de 6 faixas e 4 minutos: a página fica entre 190 e 260 MB a música toda, contra 610 a 640 MB com a música aberta inteira, e a música carrega em 1,3 s em vez de 3,6 s. O som é o mesmo: emendados, os pedaços saem iguais ao arquivo aberto inteiro (a maior diferença, nas 6 faixas e em todas as emendas, é de 1 passo de 16 bits). Se um arquivo não puder ser cortado, ele é aberto inteiro, como antes.
+
+**Jeito antigo.** Em **Controles e ajustes**, a caixa **Abrir a música inteira na memória (jeito antigo)** volta a abrir a música toda de uma vez. Com o computador livre, os dois jeitos desenham a tela igualmente bem; o antigo só gasta mais memória. Ligue só se ouvir alguma falha no som.
+
+O desenho da tela é leve (menos de 1 ms por quadro), e os efeitos dos poderes só processam o som enquanto algum poder está ativo.
+
+**Como foi testado (19/12/2026).** No Firefox 162 sem janela e mudo, com um perfil temporário e um jogador automático, tocando *She's Not There* inteira: os 126 pedaços (21 momentos, 6 faixas) entraram no ponto exato, prontos de 11 a 14 s antes de tocar; 430 de 430 notas acertadas; nenhum erro na página; o botão **Corrigir o atraso** apareceu e funcionou. Também passaram: pausar, treinar a 75% e voltar à música inteira; trocar de música no camarim; a caixa do jeito antigo; e a calibração com toques automáticos. Não foi testado com a janela visível nem com uma pessoa tocando. O roteiro do teste fica em `ferramentas/teste_firefox/` (o começo do `rodar.sh` explica como repetir); ele não muda o jogo nem usa o Firefox do dia a dia.
+
+## Colocar suas músicas
+
+1. Coloque o arquivo (MP3, WAV, M4A ou FLAC) na pasta **entrada** ou **MP3**.
+2. Dê dois cliques em **preparar.command** e espere. Cada música leva alguns minutos.
+3. Abra o jogo: a música aparece na lista com "Faixas separadas".
+
+O cartão da música mostra o artista, o nome e de onde vieram as notas: **Tablatura** (guitarra, baixo e bateria), **Tablatura em parte** (os instrumentos que vieram dela ganham um fio azul embaixo do ícone), **Chart feito à mão** ou **Automático**. Artista e nome ficam em `musicas/nomes.json`, uma linha por música: `"<pasta>": ["Artista", "Nome"]`. Música que não está lá aparece com o nome do arquivo. Depois de editar esse arquivo:
+
+```
+.venv/bin/python ferramentas/nomes.py
+```
+
+O preparo e as ferramentas de tablatura já deixam isso em dia sozinhos.
+
+O preparo usa cinco ferramentas:
+
+- **Demucs** separa a música em guitarra, baixo, piano, bateria e voz.
+- **Madmom** encontra as batidas e o começo de cada compasso.
+- **Basic Pitch** transcreve guitarra, baixo e teclado em notas (altura e momento exatos). Na guitarra e no baixo ele dá só a altura de cada nota.
+- **STRUM** transcreve a bateria (bumbo, caixa, chimbal, pratos e tons) e acha o momento de cada nota da guitarra. Se ele não estiver instalado, o librosa faz esse papel, com menos precisão.
+- No baixo, o momento de cada nota vem do aumento de energia nos graves (librosa). Assim notas iguais seguidas, comuns no baixo de rock, não viram uma nota só.
+- **librosa** lê os arquivos de áudio.
+
+Na guitarra, no baixo e na bateria, cada nota é levada ao começo do ataque no som (os detectores marcam o pico, 20 a 40 ms depois). Na bateria, o ataque é procurado na faixa de cada peça: graves no bumbo, médios na caixa, agudos no chimbal, nos pratos e nos tons. As notas não são puxadas para a grade do ritmo: o momento fica o do ataque no áudio. Quem errar some da música até voltar a acertar.
+
+Músicas preparadas antes de 11/12/2026 tinham a bateria no pico, até 30 ms atrasada (dava para sentir no Fácil e no Médio, onde as notas ficam isoladas). Para corrigir as que já estavam prontas, sem preparar de novo (leva segundos; a bateria anterior fica em `notas.antes-alinhar.json`):
+
+```
+.venv/bin/python ferramentas/alinhar_bateria.py
+```
+
+Sem tablatura, na guitarra e no baixo as pistas são decididas por frase: dentro de uma frase a mesma nota cai sempre na mesma pista, e nota mais aguda fica mais à direita (com tablatura, veja "Pistas e níveis pela tablatura"). Duas notas diferentes tocadas juntas (o acorde de quinta do rock) viram nota dupla no Expert (no Difícil, só nas notas do tempo e do contratempo). Para refazer só a guitarra de uma música (leva segundos):
+
+```
+.venv/bin/python ferramentas/refazer_guitarra.py <pasta-da-musica>
+.venv/bin/python ferramentas/refazer_baixo.py <pasta-da-musica>
+.venv/bin/python ferramentas/refazer_teclado.py <pasta-da-musica>
+```
+
+No teclado (ou na voz, quando a música não tem teclado), cada nota vai para o ataque mais próximo no som, notas repetidas em rajada viram uma só e nunca há duas notas a menos de 0,2 s uma da outra.
+
+### Baixo pela tablatura
+
+Quando existe uma tablatura com ritmo da música (Songsterr), o baixo pode vir dela: a tablatura diz quais notas existem e cada uma é levada ao ataque mais próximo no som. Entram as notas que o detector não ouve (galope, baixo distorcido) e saem as que eram bumbo vazado na faixa do baixo. Os dados da tablatura ficam em `partituras/<pasta-da-musica>/songsterr.json` (lidos no navegador) e as repetições em `partituras/repeticoes.json`.
+
+```
+.venv/bin/python ferramentas/aplicar_tab.py <pasta-da-musica> --medir
+.venv/bin/python ferramentas/aplicar_tab.py <pasta-da-musica>
+```
+
+Depois do baixo, a guitarra e a bateria da mesma tablatura (só nas músicas em que o baixo veio dela):
+
+```
+.venv/bin/python ferramentas/aplicar_tab_banda.py <pasta-da-musica>
+```
+
+Na guitarra vale, em cada compasso, a faixa de guitarra da tablatura com mais notas. Na bateria o momento das batidas continua vindo do som; a tablatura corrige a peça e acrescenta a batida que faltava quando há ataque no som. As notas automáticas ficam em `notas.auto-tab.json`.
+
+Com `--medir` só mostra o quanto a tablatura bate com a gravação. Sem ele, grava o baixo novo se o alinhamento for bom; se não for (outra versão da música, tablatura incompleta), fica o automático. O baixo anterior fica em `notas.antes-tab.json`, e `refazer_baixo.py` não mexe mais no baixo que veio de tablatura.
+
+Para refazer só as notas de uma música já separada (leva uns 5 minutos, sem separar de novo):
+
+```
+.venv/bin/python preparar.py --refazer-notas
+```
+
+Músicas baixadas do Apple Music ou do Spotify não funcionam, porque vêm protegidas.
+
+**Pistas e níveis pela tablatura.** Onde a tablatura vale, a pista de cada nota de guitarra e baixo vem do que está escrito no compasso (`ferramentas/pistas_tab.py`), e não mais da frase do som:
+
+- Cada altura tem um lugar ideal entre a primeira e a quinta pista, fixo na música inteira: grave à esquerda, agudo à direita.
+- Dentro do compasso, nota mais aguda fica mais à direita e a mesma nota fica na mesma pista. Num solo com mais de cinco alturas, a pista acompanha a subida e a descida da melodia.
+- Compassos iguais na tablatura têm sempre o mesmo desenho: o riff que volta é tocado do mesmo jeito.
+- O desenho de cada compasso é escolhido para emendar com os vizinhos (a pista não anda para o lado contrário da altura na virada do compasso).
+- Acorde de duas notas (o de quinta) ocupa duas pistas vizinhas; acorde cheio (três notas diferentes ou mais) ocupa duas pistas com uma de espaço.
+
+O nível de cada nota vem da posição escrita no compasso e do andamento real daquele trecho: ela entra no nível em que a grade dela (semínima, colcheia, tercina, semicolcheia) respeita o espaço mínimo do jogo (0,36 s no Fácil, 0,18 s no Médio). A 120 bpm: tempos no Fácil, contratempos no Médio, semicolcheias no Difícil. Numa música lenta a colcheia já entra no Fácil. Vale também para a bateria, nas batidas que a tablatura confirma.
+
+Três regras vieram dos guias de quem faz chart para Guitar Hero e Rock Band (o chart fácil é sempre uma redução do difícil, pensada para um iniciante):
+
+- **Fácil e Médio em 4 pistas.** O desenho é refeito em 4 pistas pela mesma regra, em vez de só dobrar a 5ª pista em cima da 4ª (duas notas diferentes viravam a mesma tecla). A pista de 4 fica no 8º campo de cada nota do `notas.json`; nota sem esse campo continua dobrando.
+- **Sem salto largo em nota rápida.** Entre os desenhos possíveis de um compasso, perde pontos o que pede um salto de 3 pistas ou mais entre duas notas a menos de 0,2 s.
+- **Fácil com respiro.** Com o tempo abaixo de 0,5 s (mais de 120 bpm), o último tempo de cada compasso sai do Fácil; abaixo de 0,4 s (mais de 150 bpm) ficam só os tempos 1 e 3. O que sai continua no Médio. Não vale para a bateria. Os limites ficam em `AREJAR`, em `ferramentas/pistas_tab.py`.
+
+**Dificuldade justa em cada momento.** Em todos os instrumentos e em todas as músicas, o jogo limita quantos toques por segundo cada nível pede em qualquer janela de 2 segundos (acorde e peças da bateria batidas juntas contam como um toque). O trecho abaixo do limite fica como a música é; o trecho acima (solo, virada, baixo correndo) perde as notas menos importantes até caber. Ficam primeiro as notas do nível mais baixo, as que caem na batida, a primeira depois de uma pausa, as acentuadas e as longas; a nota fantasma é a primeira a sair. O Expert não tem limite.
+
+| Toques por segundo | Fácil | Médio | Difícil |
+|---|---|---|---|
+| Guitarra e baixo | 2 | 3 | 5 |
+| Teclado, voz e sintetizador | 2 | 2,5 | 4 |
+| Bateria | 2,5 | 4,5 | 6 |
+
+Os valores ficam perto do que 9 em cada 10 trechos de cada instrumento já pediam, então só os picos são aparados. Para mudar, é a constante `DENS` no `index.html`.
+
+**Sem eco de nota escrita.** Na guitarra e no baixo, o ataque forte ouvido no som só entra como nota a mais se estiver a mais de 0,15 s de uma nota escrita; mais perto que isso, é o bend, o slide ou o vibrato da própria nota. Os arquivos de antes ficam em `notas.antes-ecos.json` (guitarra) e `notas.antes-ecob.json` (baixo).
+
+Quando a tablatura de um instrumento não bate nota a nota com o som (guitarra de I Was Made for Lovin' You e de Do It Again) as notas continuam as do som, mas cada uma pega a pista da nota escrita mais próxima. As ferramentas mostram, a cada música, o contorno (quanto a pista sobe e desce junto com a altura) e quantos riffs repetidos ficaram com o mesmo desenho, antes e agora. O estado anterior está em `notas.antes-pistas-tab.json`.
+
+**Teclado.** Nas cinco músicas com teclado de verdade (Reelin' in the Years, One of These Nights, Promises, Promises, Jorge & Mateus e Video Games), o teclado inteiro segue as mesmas regras: pista pelo desenho (a altura é a da melodia, a nota mais aguda tocada junto), desenho refeito em 4 pistas para o Fácil e o Médio, nível pela grade e pelo andamento, e o respiro do Fácil. As notas continuam as do som. Em Reelin' e One of These Nights, onde a tablatura tem nota escrita a até 70 ms, vale a altura escrita e o compasso da tablatura; no resto, a altura ouvida. `aplicar_tab_banda.py <pasta> --so teclado` refaz o teclado das músicas com tablatura, e `pistas_som.py <pasta> --so teclado`, o das outras.
+
+**Estilo clássico.** Nas músicas que aparecem em algum Guitar Hero (Slow Ride e Same Old Song and Dance, do GH3; Do It Again, Livin' on a Prayer e One of These Nights, do World Tour; I Was Made for Lovin' You, do GH5) e, a pedido, Green-Eyed Lady (Sugarloaf) e She's Not There (Santana), que não estão em nenhum Guitar Hero e, sem tablatura, não têm acorde de 3; nelas o sintetizador também segue o estilo, como guitarra e baixo (Fácil em 3 pistas, acordes, nota ligada, nota longa a partir de 0,3 s), depois de ganhar pistas e níveis pelo som (`pistas_som.py <pasta> --so sintetizador`), guitarra e baixo, em todas as dificuldades, seguem o jeito de fazer chart daqueles jogos, sem copiar chart nenhum: com base no Guitar Hero 3: Fácil com 3 pistas (pistas distribuídas pelo uso, para as mais usadas não caírem juntas) e acorde raro, de 2 notas vizinhas, só onde a música tem acorde, na nota do tempo, no máximo um a cada 4 s; Médio com acorde de 2 notas nas notas do tempo (no máximo um a cada 0,7 s), aberto (pista vazia no meio) quando o acorde escrito é largo; Difícil com 5 pistas e acordes de 3 nas notas do tempo e do contratempo (no máximo um a cada 0,6 s), como o GH3 passou a fazer; Expert com acordes de 3 notas (acorde cheio escrito na tablatura sempre; power chord com oitava só no tempo; no máximo um a cada 0,3 s; a 3ª pista é o 10º campo da nota, gravado por `aplicar_tab_banda.py <pasta> --so acordes3`, que não refaz nota nenhuma; nas notas emprestadas, o acorde com pista vazia no meio ganha a do meio; o teclado de verdade, que só One of These Nights tem entre essas músicas, também ganha acordes de 3 no Expert, pelo piano escrito, pelo mesmo comando; o baixo não, porque as tablaturas de baixo não têm acordes), nota ligada automática do Médio para cima (nota a menos de 1/3 de tempo da anterior, sozinha e em outra pista) e nota longa a partir de 0,3 s, nas notas emprestadas também. A lista mostra "Estilo clássico". `ferramentas/estilo_classico.py <pasta>` liga o estilo e grava a pista de 3 (9º campo da nota); `--tirar` desliga. Cópia de antes: `notas.antes-classico.json`. **Bateria no estilo clássico** (o GH3 não tinha bateria; a base é o World Tour, o jogo seguinte do mesmo estúdio, que trouxe a bateria): Fácil com a batida básica do rock (tempos 1 e 3 com qualquer peça, nos tempos 2 e 4 só a caixa, uma peça por vez); Médio com as batidas do tempo e o bumbo do contratempo, aceitando duas peças juntas (nunca três); Difícil em colcheias, sem as semicolcheias; Expert com tudo. Fica no `chartPrepared` do index.html, sem mudar o notas.json. Obs.: a duração da batida por tempo é `beatLenT(t)`; `beatLen(k)` recebe o número da batida. A regravação de guitarra, baixo ou notas emprestadas não escreve os dois campos do estilo clássico (o 9º, a pista do Fácil em 3 pistas, e o 10º, a 3ª nota do acorde): a limpeza de ecos apagou os dois assim, em 18/12/2026. Por isso `aplicar_tab.py`, `aplicar_tab_banda.py` e `emprestar_banda.py` chamam `ferramentas/depois_classico.py` no fim, que roda `estilo_classico.py` e depois `aplicar_tab_banda.py <pasta> --so acordes3` nas músicas desse estilo (conferido: o notas.json sai idêntico ao de antes). Outra ferramenta que regrave essas músicas precisa fazer o mesmo: `.venv/bin/python ferramentas/depois_classico.py <pasta>`.
+
+**Voz no lugar do teclado.** Nas músicas sem teclado de verdade, o lugar do teclado vira **Voz**: o jogador toca a melodia cantada (a faixa `teclado.mp3` dessas músicas já é a voz separada). O jogo mostra o nome "Voz" e um microfone no lugar do teclado, e a voz tem nota longa (segurar), como a guitarra e o baixo. As regras são as mesmas do teclado: pista pelo desenho da melodia, 4 pistas refeitas no Fácil e no Médio, nível pela grade e respiro no Fácil. Onde a tablatura tem a voz principal escrita e ela bate com a gravação, as notas são as sílabas escritas, levadas ao ataque no som da voz, com o nível pela posição no compasso e a cauda pela duração escrita; no resto, as notas achadas no som. A lista marca essas músicas com `"voz": true`. Música sem teclado e sem voz separada (The Ides of March, cuja faixa é "other") continua com o lugar desativado. `--so teclado` nas duas ferramentas também refaz a voz.
+
+**Parte emprestada na guitarra (como no Guitar Hero).** Quando a guitarra da música fica parada, quem toca guitarra pega a parte de outro instrumento da banda: o riff do piano, o solo de órgão, as cordas do sintetizador. É o que o Guitar Hero fazia (acrescentar uma parte nos trechos em que o riff some) em vez de deixar vazio. Só acontece quando ninguém está no lugar do teclado. O trecho aparece com a pista roxa e o nome da parte ("Agora: Piano").
+
+```
+.venv/bin/python ferramentas/emprestar_banda.py <pasta-da-musica> --medir
+.venv/bin/python ferramentas/emprestar_banda.py <pasta-da-musica>
+.venv/bin/python ferramentas/emprestar_banda.py <pasta-da-musica> --outros other.wav --vozes vocals.wav
+```
+
+A fonte, da melhor para a pior: (1) outro instrumento escrito na tablatura (só onde o baixo veio da tablatura); (2) nas músicas com piano de verdade, as notas do teclado que o jogo já tem; (3) com `--outros`, as notas achadas na faixa "outros" do Demucs, que o preparo não guarda (separe de novo a música original com o Demucs, modelo `htdemucs_6s`, e passe `other.wav`; `--vozes vocals.wav` diz onde há canto). Vale para vazio de 4 s ou mais, um instrumento só por vazio, com 0,6 s de respiro antes e depois da guitarra; frase com menos de 4 notas não entra. As notas seguem as mesmas regras de pista e nível da guitarra e ficam em `emprestadas`, no `notas.json`; apagar esse campo desliga. Se a guitarra for refeita, rode de novo. No erro, a faixa `teclado.mp3` corta; em trecho com canto ela só abaixa, porque a voz está na mesma faixa. O estado anterior de cada música fica em `notas.antes-emprestar.json`.
+
+**Bateria: bumbo e caixa antes do chimbal.** No Fácil e no Médio o jogo não mostra duas peças juntas e ficava com a batida mais forte, muitas vezes o chimbal. Agora, em todas as músicas (menos nos compassos do chart feito à mão de Promises, Promises), quando o chimbal cai junto com o bumbo ou a caixa, ele passa para o Difícil, onde as peças juntas aparecem. A quantidade de notas de cada dificuldade não muda; muda qual peça fica. `aplicar_tab_banda.py` e `pistas_som.py` já fazem isso; para músicas já preparadas: `.venv/bin/python ferramentas/pistas_tab.py --chimbal [pasta ...]` (o anterior fica em `notas.antes-chimbal.json`).
+
+**Sem tablatura: pistas pelo som.** Nas músicas em que nenhuma tablatura bate com a gravação (Aerosmith, The Ides of March, Jorge & Mateus, Lana Del Rey) e em Promises, Promises, as mesmas regras de pista valem a partir do som: a altura de cada nota vem do Basic Pitch na faixa do instrumento e o compasso vem das batidas. As notas e os momentos não mudam; guitarra, baixo e teclado (onde há teclado de verdade) ganham as pistas novas, o desenho de 4 pistas para o Fácil e o Médio e o respiro do Fácil. Em Promises, Promises os compassos que vieram do chart feito à mão ficam como estão. A altura ouvida erra mais que a escrita, então aqui o riff repetido nem sempre sai igual.
+
+Na bateria dessas cinco, a pista continua sendo a peça; muda o nível de cada batida, pela grade em que ela cai (tempo, colcheia, tercina, semicolcheia) e pelo andamento, a mesma conta das músicas com tablatura. Com suingue (Aerosmith), o contratempo atrasado conta como colcheia e entra no Médio. Cada batida é medida com e sem o desvio da bateria em relação à batida, e vale a grade mais larga: em The Ides of March a sextina da caixa logo antes do tempo fica no Difícil, e a caixa no tempo, no Fácil. E, como nos guias de redução de bateria, quando o chimbal cai junto com o bumbo ou a caixa, no Fácil e no Médio fica o bumbo ou a caixa (o chimbal só aparece junto a partir do Difícil). Em Promises, Promises os compassos do chart feito à mão não mudam.
+
+```
+.venv/bin/python ferramentas/pistas_som.py <pasta-da-musica> --medir
+.venv/bin/python ferramentas/pistas_som.py <pasta-da-musica>
+.venv/bin/python ferramentas/pistas_som.py <pasta-da-musica> --so bateria
+```
+
+**Efeitos da tablatura.** Cada nota do `notas.json` pode ter um 7º campo com os efeitos somados: 1 fantasma, 2 acento, 4 slap, 8 pop, 16 ligada (hammer-on, pull-off, slide ligado: não leva palhetada), 32 slide, 64 bend, 128 vibrato, 256 abafada, 512 harmônico. O jogo mostra os oito primeiros (abafada e harmônico ficam guardados, sem desenho). Na bateria, a nota fantasma sai do nível fácil.
+
+**Níveis com suingue ou fora da batida.** `preparar.niveis` agora reconhece música com suingue (contratempo em 2/3 do tempo) e instrumento que soa sempre um pouco antes ou depois da batida; antes, nesses casos, quase tudo caía só no Difícil. `ferramentas/refazer_niveis.py <pasta>` reaplica só os níveis numa música já preparada (guarda o anterior em `notas.antes-niveis.json`).
+
+**Outra tablatura da mesma música.** Quando a primeira não bate com a gravação, dá para guardar outra em `partituras/<pasta>/alt-<id>.json` e aplicar com `ferramentas/aplicar_tab.py <pasta> --tab alt-<id>.json`. O arquivo usado fica anotado em `notas.json` (`tablatura.arquivo`) e `aplicar_tab_banda.py` usa o mesmo.
+
+**Alinhamento pelas batidas.** Se o vídeo sincronizado da tablatura é de outra gravação (outro andamento, versão estendida), a ferramenta encaixa os compassos direto nas batidas da nossa gravação. Onde a tablatura marca "triplet feel" (suingue), a colcheia do contratempo é atrasada para 2/3 do tempo.
+
+Ficaram com o baixo automático (nenhuma tablatura bateu): Aerosmith, The Ides of March, Jorge & Mateus e Lana Del Rey. Promises, Promises usa o chart feito à mão. O estado anterior a estas mudanças está em `notas.antes-grade.json` em cada pasta.
+
+## Pastas
+
+- `index.html`: o jogo
+- `ferramentas/servidor_jogo.py`: o servidor do jogo, que pausa o preparo durante o show
+- `index.antes-pausa-preparo.html`, `jogar.antes-pausa-preparo.command`: o jogo e o lançador antes da pausa do preparo
+- `index.antes-notas-painel.html`: o jogo antes das notas com volume e do painel novo
+- `index.antes-visual.html`: o jogo antes do visual novo (braço de madeira, telão, fumaça e faíscas)
+- `index.antes-festa.html`: o jogo antes do Modo Festa
+- `index.antes-aviso.html`: o jogo antes de mudar o lugar do aviso do tutorial
+- `index.antes-turne.html`: o jogo antes da turnê, do rival do jogo e da velocidade das notas
+- `index.antes-lista2.html`: o jogo antes da segunda leva (camarim que lembra, busca, prévia, treino e o resto)
+- `index.antes-melhorias.html`, `preparar.antes-melhorias.py`, `musicas/lista.antes-melhorias.json`: como estavam antes das melhorias de 13/12/2026 (recordes, marcador, destaques, nomes e tutorial)
+- `docs/`: o desenho dessas melhorias
+- `preparar.py`: o preparo das músicas
+- `musicas/`: músicas já preparadas (faixas e notas)
+- `.venv/`: programas do preparo (Demucs, Madmom, Basic Pitch e librosa)
+- `.venv-strum/` e `vendor/strum*`: o STRUM e os modelos dele
+- `ferramentas/`: medição de precisão. `gerar_teste.py` cria músicas de teste com gabarito em `teste/`; `avaliar.py` dá nota a cada ferramenta. Os resultados ficam em `teste/resultados.json`.
+- `.venv-mt3/`, `vendor/yourmt3`, `vendor/ADTOF-pytorch`: ferramentas instaladas só para a medição (YourMT3+ e ADTOF). O preparo não usa.

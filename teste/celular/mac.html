@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste do celular · Mac</title>
+<style>
+  body { margin: 0; background: #111; color: #eee; font: 18px -apple-system, sans-serif; display: flex; height: 100vh; }
+  #lado { width: 360px; padding: 20px; box-sizing: border-box; }
+  button { font-size: 18px; padding: 12px 18px; border-radius: 10px; border: 0; background: #3aa0ff; color: #fff; margin: 6px 0; }
+  canvas { flex: 1; height: 100vh; }
+  .num { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div id="lado">
+  <h2>Teste do celular · Mac</h2>
+  <p id="msg">Toque em Começar metrônomo quando o celular estiver na parte 2 (ou antes, para testar só o teclado).</p>
+  <button id="b">Começar metrônomo</button>
+  <p id="msg2"></p>
+  <p class="num" id="info"></p>
+</div>
+<canvas id="cv"></canvas>
+<script src="relogio.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const TOQUES = 40, BATIDAS = 400;
+let metro = null, toques = [], erros = [], ctx = null;
+
+Relogio.ligar();
+Relogio.aoMetronomo = m => { metro = m; agendar(); };
+
+$('b').onclick = async () => {
+  ctx = new AudioContext({ latencyHint: 'interactive' });
+  await ctx.resume();
+  while (!Relogio.pronto) await new Promise(r => setTimeout(r, 100));
+  $('b').style.display = 'none';
+  Relogio.enviar({ t: 'metronomo', inicio: Relogio.servidor() + 3000 });
+};
+
+function horaAudio(tLocal) {
+  const ts = ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : null;
+  if (ts && ts.performanceTime > 0) return ts.contextTime + (tLocal - ts.performanceTime) / 1000;
+  return ctx.currentTime + (tLocal - performance.now()) / 1000 + (ctx.outputLatency || 0);
+}
+
+function agendar() {
+  if (!ctx) return;
+  const passo = 60000 / metro.bpm;
+  for (let k = 0; k < BATIDAS; k++) {
+    const t = horaAudio(metro.inicio + k * passo - Relogio.desvio);
+    if (t < ctx.currentTime) continue;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = k % 4 === 0 ? 1600 : 1000;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.07);
+  }
+  $('msg').textContent = 'Metrônomo ligado (100 bpm).';
+  $('msg2').innerHTML = `Teste do teclado: aperte <b>Espaço</b> quando cada bolinha cruzar a linha, ${TOQUES} vezes. Pode fazer antes ou depois do celular.`;
+}
+
+addEventListener('keydown', e => {
+  if (e.code !== 'Space' || e.repeat || !metro || toques.length >= TOQUES) return;
+  e.preventDefault();
+  const local = horaDoEvento(e), serv = Relogio.servidor(local);
+  if (serv < metro.inicio - 400) return;
+  const b = batidaMaisPerto(serv, metro.inicio, metro.bpm);
+  toques.push({ n: toques.length, local, serv, desvio: Relogio.desvio, k: b.k, erro: b.erro }); erros.push(b.erro);
+  $('info').textContent = `${toques.length} de ${TOQUES} toques`;
+  if (toques.length === TOQUES) {
+    Relogio.enviar({ t: 'resultado', quem: 'mac', fase: 'toques', ua: navigator.userAgent, bpm: metro.bpm, inicio: metro.inicio, toques, amostras: Relogio.amostras.slice(-400), saida: ctx.outputLatency || null, base: ctx.baseLatency || null });
+    $('msg2').textContent = 'Teclado pronto.';
+  }
+});
+
+const cv = $('cv');
+function ajustar() { cv.width = cv.clientWidth * devicePixelRatio; cv.height = cv.clientHeight * devicePixelRatio; }
+addEventListener('resize', ajustar); ajustar();
+(function quadro() { desenharNotas(cv, metro && metro.inicio, metro ? metro.bpm : 100, erros); requestAnimationFrame(quadro); })();
+</script>
+</body>
+</html>

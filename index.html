@@ -1282,10 +1282,10 @@ window.QETEST={jogadores:()=>players,custo:n=>{const t=performance.now();for(let
   const pt=performance.now(),now=songDraw(pt),hum=players.filter(p=>p.joined);
   return{dpr:DPR,tela:W+'x'+H,pistas:hum.length,palco:med(()=>drawStage(now,pt/1000)),pista:hum.map(p=>med(()=>drawHwy(p,now,pt))),
    pista0:hum.map(p=>med(()=>drawHwy0(p,now,pt,false))),inteiro:med(draw),
-   limpar:med(()=>g.clearRect(0,0,W,H)),publico:med(()=>{g.drawImage(RIG.back.c,0,RIG.back.y,RIG.back.w,RIG.back.h);g.drawImage(RIG.front.c,0,RIG.front.y,RIG.front.w,RIG.front.h)}),
+   limpar:med(()=>g.clearRect(0,0,W,H)),
    qp:QP,palcoLeve:[0,1,2].map(q=>{const o=QP;QP=q;const v=med(()=>drawStage(now,pt/1000));QP=o;return v}),
    fumaca:med(()=>{const fw=W*1.4,fh=H*.34;g.drawImage(RIG.fog,0,RIG.fy-fh,fw,fh);g.drawImage(RIG.fog,0,RIG.fy-fh,fw,fh)}),
-   tamanhos:[RIG.back.c.width,RIG.back.c.height,RIG.front.c.width,RIG.front.c.height,RIG.fog.width,RIG.fog.height,cv.width,cv.height]}},festa:FESTA,festaFim,fim:()=>{if(state==='play')finish()},turne,treinoTrecho:(a,b,l)=>treinoTrecho(a,b,l),mergeRec,trechos,ordenar,bestOf,faixas,tempoTxt,starsOf};
+   tamanhos:[RIG.fog.width,RIG.fog.height,cv.width,cv.height]}},festa:FESTA,festaFim,fim:()=>{if(state==='play')finish()},turne,treinoTrecho:(a,b,l)=>treinoTrecho(a,b,l),mergeRec,trechos,ordenar,bestOf,faixas,tempoTxt,starsOf};
 
 function cardHtml(p){const who=duel?' no '+TEAMS[p.team].n:'';
  return`<article class="card${p.joined?' on':''}" style="--c:${p.ins.color}">
@@ -1507,22 +1507,13 @@ function buildStage(){
  // praticável da bateria, no fundo do palco
  {const rw=W*.26,rh=H*.035,rx=W/2-rw/2,ry=FY-rh;const rg2=s.createLinearGradient(0,ry,0,FY);rg2.addColorStop(0,'#2b2d34');rg2.addColorStop(1,'#0e0e12');s.fillStyle=rg2;s.fillRect(rx,ry,rw,rh);
   s.fillStyle='rgba(255,255,255,.2)';s.fillRect(rx,ry,rw,1.5);s.fillStyle='rgba(255,140,60,.5)';for(let k=0;k<9;k++)s.fillRect(rx+rw*(k+.5)/9-2,ry+rh*.45,4,3)}
- // a banda, em silhueta contra a luz: baterista no praticável e dois músicos de pé
+ // a bateria no praticável e dois pedestais de microfone (sem pessoas: o palco é de quem está jogando)
  {const ink='#050507',top=FY-H*.035,cx0=W/2,u=H*.012;s.fillStyle=ink;s.strokeStyle=ink;s.lineCap='round';
   s.beginPath();s.arc(cx0,top-u*2.4,u*2.4,0,TAU);s.fill();s.strokeStyle='#5a5f69';s.lineWidth=1.5;s.stroke();s.strokeStyle=ink;
   for(const d of[-1,1]){s.fillRect(cx0+d*u*3.6-u*1.3,top-u*4.6,u*2.6,u*1.9);s.lineWidth=u*.25;s.beginPath();s.moveTo(cx0+d*u*6.5,top);s.lineTo(cx0+d*u*6.5,top-u*7.4);s.stroke();
    s.fillStyle='#6e6232';s.beginPath();s.ellipse(cx0+d*u*6.5,top-u*7.4,u*2.7,u*.45,d*-.12,0,TAU);s.fill();s.fillStyle=ink}
-  s.beginPath();s.roundRect(cx0-u*1.9,top-u*8.4,u*3.8,u*4,u);s.fill();s.beginPath();s.arc(cx0,top-u*9.6,u*1.15,0,TAU);s.fill();
-  s.strokeStyle='rgba(255,150,80,.4)';s.lineWidth=1.2;s.beginPath();s.arc(cx0,top-u*9.6,u*1.15,Math.PI*1.1,Math.PI*1.9);s.stroke();
   const fig=(x,d)=>{const v=H*.026,by=FY;s.fillStyle=ink;s.strokeStyle=ink;
-   s.beginPath();s.moveTo(x-v*1,by);s.lineTo(x-v*.4,by-v*3.7);s.lineTo(x+v*.4,by-v*3.7);s.lineTo(x+v*1.1,by);s.lineTo(x+v*.55,by);s.lineTo(x,by-v*2.6);s.lineTo(x-v*.45,by);s.closePath();s.fill();
-   s.beginPath();s.roundRect(x-v*.8,by-v*6.3,v*1.6,v*3,v*.4);s.fill();s.beginPath();s.arc(x,by-v*7,v*.58,0,TAU);s.fill();
-   s.beginPath();s.ellipse(x+d*v*.5,by-v*4.2,v*1,v*.68,d*.5,0,TAU);s.fill();
-   s.lineWidth=v*.22;s.beginPath();s.moveTo(x+d*v*.2,by-v*4.4);s.lineTo(x-d*v*2.5,by-v*5.7);s.stroke();
-   s.lineWidth=v*.36;s.beginPath();s.moveTo(x-d*v*.7,by-v*6);s.lineTo(x-d*v*1.6,by-v*5.25);s.stroke();s.beginPath();s.moveTo(x+d*v*.7,by-v*6);s.lineTo(x+d*v*.7,by-v*4.5);s.stroke();
-   s.lineWidth=v*.12;s.beginPath();s.moveTo(x-d*v*2.2,by);s.lineTo(x-d*v*2.2,by-v*6.6);s.stroke();s.beginPath();s.arc(x-d*v*2.2,by-v*6.8,v*.25,0,TAU);s.fill();   // pedestal do microfone
-   s.strokeStyle='rgba(255,150,80,.4)';s.lineWidth=1.2;s.beginPath();s.arc(x,by-v*7,v*.58,Math.PI*1.1,Math.PI*1.9);s.stroke();
-   s.fillStyle='rgba(0,0,0,.45)';s.beginPath();s.ellipse(x,by+v*.25,v*2.2,v*.3,0,0,TAU);s.fill()};
+   s.lineWidth=v*.12;s.beginPath();s.moveTo(x-d*v*2.2,by);s.lineTo(x-d*v*2.2,by-v*6.6);s.stroke();s.beginPath();s.arc(x-d*v*2.2,by-v*6.8,v*.25,0,TAU);s.fill()};   // pedestal do microfone
   fig(W*.31,1);fig(W*.69,-1);
   // caixas das luzes em cima do telão (elas piscam em drawStage)
   for(let i=0;i<9;i++){s.fillStyle='#17181d';s.beginPath();s.roundRect(WL.x+WL.w*(i+.5)/9-9,WL.y-17,18,13,3);s.fill();s.fillStyle='#050506';s.beginPath();s.arc(WL.x+WL.w*(i+.5)/9,WL.y-10,4.5,0,TAU);s.fill()}}
@@ -1552,25 +1543,13 @@ function buildStage(){
  // cantos escurecidos, para o olho ficar no meio do palco
  {const cg=s.createLinearGradient(0,H*.66,0,H);cg.addColorStop(0,'rgba(255,110,40,0)');cg.addColorStop(.55,'rgba(255,110,40,.3)');cg.addColorStop(1,'rgba(255,90,40,.12)');s.fillStyle=cg;s.fillRect(0,H*.66,W,H*.34)}
  {const vg=s.createRadialGradient(W/2,H*.5,Math.min(W,H)*.35,W/2,H*.5,Math.max(W,H)*.78);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.6)');s.fillStyle=vg;s.fillRect(0,0,W,H)}
- RIG={wall:WL,fog:fogLayer(),fy:FY,cans,back:crowdLayer(W,Math.round(H*.2),3,'#0c0c11','rgba(255,150,90,.28)',.85),mid:crowdLayer(W,Math.round(H*.24),7,'#070709','rgba(255,160,100,.36)',1.15),front:crowdLayer(W,Math.round(H*.3),11,'#020203','rgba(255,175,115,.5)',1.65),lights:[]};
- RIG.back.y=H-RIG.back.h-H*.1;RIG.mid.y=H-RIG.mid.h-H*.02;RIG.front.y=H-RIG.front.h+H*.06;
- for(let i=0;i<40;i++)RIG.lights.push({x:hs(i*2.13)*W,y:RIG.back.y+RIG.back.h*(.05+.4*hs(i*3.31))});
+ RIG={wall:WL,fog:fogLayer(),fy:FY,cans};
 }
 // Fumaça do palco: manchas claras numa figura pequena que emenda nas pontas; drawStage a estica e faz correr devagar.
 let FOG=null;
 function fogLayer(){if(FOG)return FOG;const e=document.createElement('canvas');e.width=512;e.height=128;const q=e.getContext('2d');
  for(let k=0;k<13;k++){const x=hs(k*5.3)*512,y=52+hs(k*2.9)*24,r=22+hs(k*8.1)*26;for(const dx of[-512,0,512]){const gr=q.createRadialGradient(x+dx,y,0,x+dx,y,r);gr.addColorStop(0,'rgba(255,205,175,.12)');gr.addColorStop(1,'rgba(255,205,175,0)');q.fillStyle=gr;q.fillRect(x+dx-r,y-r,r*2,r*2)}}
  return FOG=e}
-// Uma fileira de público em silhueta (cabeças, ombros e alguns braços erguidos), com a borda de cima pegando luz do palco.
-function crowdLayer(w,h,seed,col,rim,sc){const e=document.createElement('canvas');e.width=Math.ceil(w*DPR);e.height=Math.ceil(h*DPR);const q=e.getContext('2d');q.scale(DPR,DPR);
- q.fillStyle=col;q.strokeStyle=col;q.lineCap='round';
- let x=-8,k=0;while(x<w+20){const z=sc*(.82+hs(seed+k)*.4),hy=h-40*z-hs(seed+k*3)*10*z;
-  q.beginPath();q.moveTo(x-21*z,h);q.quadraticCurveTo(x-20*z,hy+15*z,x,hy+12*z);q.quadraticCurveTo(x+20*z,hy+15*z,x+21*z,h);q.fill();
-  q.beginPath();q.arc(x,hy,9*z,0,TAU);q.fill();
-  if(hs(seed+k*5.7)<.38){const sd=hs(seed+k*9.1)<.5?-1:1,x1=x+sd*(14+10*hs(seed+k))*z,y1=hy-(24+8*hs(seed+k*2))*z;q.lineWidth=6*z;q.beginPath();q.moveTo(x+sd*12*z,hy+18*z);q.lineTo(x1,y1);q.stroke();q.beginPath();q.arc(x1,y1,4.5*z,0,TAU);q.fill()}
-  q.save();q.strokeStyle=rim;q.lineWidth=1.4;q.beginPath();q.arc(x,hy,9*z,Math.PI*1.1,Math.PI*1.9);q.stroke();q.restore();
-  x+=(22+16*hs(seed+k*7))*z;k++}
- return{c:e,w,h,y:0}}
 const SHADE={};
 function shade(h,k){const key=h+k;if(SHADE[key])return SHADE[key];const n=parseInt(h.slice(1),16),t=k>0?255:0,a=Math.abs(k),m=c=>Math.round(c+(t-c)*a);
  return SHADE[key]=`rgb(${m(n>>16)},${m(n>>8&255)},${m(n&255)})`}
@@ -1817,12 +1796,6 @@ function drawStage(now,ps){
  g.globalCompositeOperation='source-over';
  // na Sintonia, fogo no fundo do palco
  if(hot&&!RM)for(const[f,k]of[[.17,0],[.31,1],[.69,2],[.83,3]])flames(W*f,RIG.fy,H*.022,.15+.1*Math.sin(ps*9+k),false,Math.floor(ps*11)+k*31);
- const amp=RM?0:3+9*hype+(hot?6:0),bnc=d=>Math.pow(1-beatPhase(now-d),2.2);
- const B=RIG.back,F=RIG.front;
- g.drawImage(B.c,0,B.y-amp*.7*bnc(.06),B.w,B.h);
- if(hot&&!RM){g.globalCompositeOperation='lighter';const ls=lensSprite('#fff2d0');RIG.lights.forEach((l,i)=>{const a=.35+.35*Math.sin(ps*2.2+i*1.7);if(a<=0)return;g.globalAlpha=a;g.drawImage(ls,l.x-7,l.y-7+Math.sin(ps*1.6+i)*4,14,14)});g.globalAlpha=1;g.globalCompositeOperation='source-over'}
- g.drawImage(RIG.mid.c,0,RIG.mid.y-amp*.85*bnc(.03),RIG.mid.w,RIG.mid.h);
- g.drawImage(F.c,0,F.y-amp*bnc(0),F.w,F.h);
 }
 // Na Sintonia, raios elétricos pulam entre as pistas vizinhas do mesmo time.
 function drawArcs(hum,pt){if(RM)return;const fr=Math.floor(pt/70);
@@ -2015,8 +1988,8 @@ function drawHwy0(p,now,pt,mic){const NL=nlOf(p);
   if(lendZ[0]-.3>now){g.strokeStyle=hexA(lc,.95);g.lineWidth=2+3*q0.k;g.beginPath();g.moveTo(cx-q0.h,q0.y);g.lineTo(cx+q0.h,q0.y);g.stroke()}}
  // solo: o trecho fica dourado na pista, com as bordas acesas
  const soloZ=p.solos&&p.solos.length?p.solos.find(z=>z.b>now-.15&&z.a-.3<now+L):null;
- if(soloZ){const q0=P(Math.max(-.2,soloZ.a-.3-now)),q1=P(Math.min(L,soloZ.b+.15-now));g.beginPath();g.moveTo(cx-q0.h,q0.y);g.lineTo(cx-q1.h,q1.y);g.lineTo(cx+q1.h,q1.y);g.lineTo(cx+q0.h,q0.y);g.closePath();g.fillStyle=hexA(SOLO_COR,.13);g.fill();
-  g.strokeStyle=hexA(SOLO_COR,.9);g.lineWidth=3;g.beginPath();g.moveTo(cx-q0.h,q0.y);g.lineTo(cx-q1.h,q1.y);g.moveTo(cx+q0.h,q0.y);g.lineTo(cx+q1.h,q1.y);g.stroke()}
+ if(soloZ){const q0=P(Math.max(-.2,soloZ.a-.3-now)),q1=P(Math.min(L,soloZ.b+.15-now));g.beginPath();g.moveTo(cx-q0.h,q0.y);g.lineTo(cx-q1.h,q1.y);g.lineTo(cx+q1.h,q1.y);g.lineTo(cx+q0.h,q0.y);g.closePath();g.fillStyle=hexA(SOLO_COR,.24);g.fill();
+  g.strokeStyle=hexA(SOLO_COR,.95);g.lineWidth=4;g.beginPath();for(const k of[-.93,.93]){g.moveTo(cx+k*q0.h,q0.y);g.lineTo(cx+k*q1.h,q1.y)}g.stroke()}
  for(const[tb,b]of beatList(now-.15,now+L)){const q=P(tb-now),fa=Math.min(1,q.k*1.5),bar=isBar(b);   // trastes prateados: grossos no começo do compasso
   if(bar){g.fillStyle=`rgba(0,0,0,${.5*fa})`;g.fillRect(cx-q.h,q.y,q.h*2,2+3*q.k)}
   g.strokeStyle=`rgba(214,222,234,${(bar?.7:.3)*fa})`;g.lineWidth=bar?1.5+2.5*q.k:.8+1.1*q.k;g.beginPath();g.moveTo(cx-q.h,q.y);g.lineTo(cx+q.h,q.y);g.stroke()}

@@ -145,9 +145,33 @@ Em cada acerto que não é Perfeito, o texto diz o lado: "Boa · cedo" ou "Ok ·
 Com duas pessoas ou mais, cada uma pode sair com uma faixa (no máximo uma por pessoa):
 
 - **Destaque da noite** (Banda) ou **Destaque do time** (Duelo, em time com mais de uma pessoa): mais pontos.
-- **Mais preciso**, **Maior sequência**, **Só Perfeitos** (maior parte dos acertos em Perfeito), **Mão firme** (menos toques fora), **Mestre dos poderes** (mais poderes usados) e, no Duelo, **Muralha** (mais ataques abafados).
+- **Mais preciso**, **Maior sequência**, **Só Perfeitos** (maior parte dos acertos em Perfeito), **Mão firme** (menos toques fora), **Mestre dos poderes** (mais poderes usados), **Rei do solo** (melhor acerto nos solos, com 80% ou mais) e, no Duelo, **Muralha** (mais ataques abafados).
 
 Cada faixa só sai para quem foi de fato o melhor do palco naquele critério, sozinho na frente; ela não desce para o segundo colocado. Quem ganha mais de uma fica com a de maior folga.
+
+### Solo em destaque
+
+Em 12 músicas o jogo sabe onde está o solo e põe em destaque para quem toca aquele instrumento:
+
+- **Antes:** três segundos antes, a pista avisa "Solo de guitarra em 3", 2, 1.
+- **Durante:** o trecho do solo fica dourado na pista e aparece o acerto do solo ("Solo: 87%").
+- **No fim:** um carimbo com o resultado ("Solo: 94%" ou "Solo perfeito!"). Com 90% ou mais, a plateia grita.
+- **Na tela final:** a linha "Solos" no cartão de quem solou e a faixa **Rei do solo**.
+- **Na lista:** a música com solo mostra "Solo" na linha de baixo do cartão.
+
+O solo não dá pontos a mais: a pontuação e os recordes são os mesmos de antes. No treino e no tutorial não há destaque de solo.
+
+O solo só aparece se a pessoa tiver pelo menos 8 notas dele na dificuldade em que toca. O solo de teclado vale também para a guitarra quando ela pega a parte emprestada (sem ninguém no teclado).
+
+De onde vem: da tablatura, que marca o compasso em que o solo começa ("Guitar Solo", "Bass Solo", "Organ Solo"). Por isso só as músicas com o baixo pela tablatura e com essa marca têm solo; nas outras o jogo não adivinha. Para marcar os solos de uma música (não muda nenhuma nota):
+
+```bash
+.venv/bin/python ferramentas/solos.py <pasta-da-musica>
+```
+
+Com `--medir` ela só mostra os trechos, e com `--todas` passa por todas as músicas. Para tirar o destaque de uma música, apague o campo `"solos"` do `notas.json` dela.
+
+Alguns solos são longos porque a tablatura marca assim: o de baixo em Slow Ride dura 2 minutos, e os de guitarra em Fairies Wear Boots e How Many More Times, 1 minuto e meio.
 
 ### Duelo de times
 

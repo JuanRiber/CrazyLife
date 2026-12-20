@@ -239,6 +239,31 @@ As músicas preparadas antes disso continuam com quatro lugares, e as notas dela
 
 Sem nome de pasta, faz todas. Nas músicas sem piano, em que a voz tocava no lugar do teclado, as notas desse lugar passam para a voz (sem as que eram de outros instrumentos, nos trechos sem canto) e o teclado fica desativado; depois disso, `aplicar_tab_banda.py` e `pistas_som.py` não mexem mais na voz dessa música. O arquivo anterior fica em `notas.antes-voz-synth.json`.
 
+### Cantar no microfone
+
+Quem está no lugar da Voz pode cantar em vez de apertar os botões. Vale para as músicas que têm lugar de voz (31 hoje).
+
+- **Ligar:** no camarim, no cartão da Voz, clique em "Cantar no microfone". O navegador pede a permissão do microfone. Uma pessoa por vez.
+- **Na pista:** as barras cor-de-rosa são as notas da música: mais à esquerda é mais grave, mais à direita é mais agudo. A bolinha na linha é a sua voz; ela fica verde quando está na nota.
+- **Fácil:** basta cantar na hora em que há voz, em qualquer nota.
+- **Médio, Difícil e Expert:** a nota precisa estar perto da certa (até 2,5, 1,8 e 1,2 semitons). Vale em qualquer oitava, para voz grave e aguda.
+- **Pontos:** cada nota cantada vale o mesmo que uma nota tocada, então recordes e estrelas são os mesmos de quem usa os botões. O botão de poder continua no teclado ou no controle.
+- **Letra:** o jogo não mostra; é preciso saber a música.
+
+Cuidados:
+
+- **Caixa de som:** o microfone também ouve a voz original que sai da caixa e pode "cantar sozinho". O jogo pede ao navegador para cancelar o eco, mas o melhor é usar fone de ouvido ou cantar com o microfone perto da boca.
+- **Atraso:** se as notas só contam quando você canta adiantado ou atrasado, mude "Atraso do microfone" em "Controles e ajustes" (começa em 120 ms).
+- **Só pelo `jogar.command`** (ou outro endereço `localhost`): o navegador não libera o microfone para página aberta direto do arquivo.
+
+A altura da voz de cada música fica em `musicas/<pasta>/canto.json`, tirada da faixa da voz (uns 7 segundos por música; não mexe no `notas.json`). O preparo faz isso sozinho nas músicas novas. Para as que já existiam:
+
+```
+.venv/bin/python ferramentas/altura_voz.py --todas
+```
+
+Música com voz mas sem `canto.json` (hoje, Just a Good Feeling, em que quase não há canto) vale só pelo ritmo em todas as dificuldades.
+
 ### Músicas sem teclado
 
 Nas músicas preparadas antes da voz e do sintetizador terem lugar próprio: quando o preparo não acha uma faixa de piano ou teclado na música, o lugar do teclado fica desativado nela: a pista aparece vazia, com um aviso, e apertar as teclas não conta erro. O som dessa faixa (a voz, em geral) toca sozinho. O cartão do teclado no camarim avisa antes de começar.

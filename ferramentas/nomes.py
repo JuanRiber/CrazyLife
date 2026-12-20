@@ -66,6 +66,11 @@ def completar(item, nomes=None):
             item["capa"] = True
         else:
             item.pop("capa", None)
+        # altura da voz guardada (ferramentas/altura_voz.py): dá para cantar esta música no microfone
+        if (MUSICAS / item["pasta"] / "canto.json").exists():
+            item["canto"] = True
+        else:
+            item.pop("canto", None)
         # solos marcados pela tablatura (ferramentas/solos.py): a lista mostra "Solo"
         if info.get("solos"):
             item["solos"] = len(info["solos"])

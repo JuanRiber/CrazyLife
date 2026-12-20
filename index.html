@@ -295,6 +295,7 @@ details p{margin:6px 0 10px}
   <label class="chk"><input type="checkbox" id="marc"> Mostrar adiantado/atrasado em cada acerto</label>
   <p>Se você acerta sempre um pouco atrasado, aumente o atraso do som. Se as notas cruzam a linha depois do som, aumente o atraso da tela. O jeito mais fácil é medir: <button class="ghost" id="calib">Calibrar som e tela</button></p>
   <label class="chk"><input type="checkbox" id="tlivre"> Liberar a turnê inteira</label>
+  <label class="chk">Atraso do microfone: <input type="range" id="miclat" min="0" max="300" step="10" style="vertical-align:middle"> <span id="miclatv"></span></label>
   <p>Na vista Turnê, cada casa de show abre quando a anterior está completa, e o bis abre com 3 músicas da casa com 3 estrelas ou mais. Marque para tocar qualquer música da turnê sem essa ordem. Na vista Todas, nada fica trancado.</p>
   <label class="chk"><input type="checkbox" id="somint"> Abrir a música inteira na memória (jeito antigo)</label>
   <p>Desligado, o jogo abre o som aos poucos e usa bem menos memória (numa música de 4 minutos, cerca de 240 MB em vez de 630 MB), o que ajuda num computador com pouca memória. Ligue só se ouvir alguma falha no som.</p>
@@ -686,7 +687,8 @@ async function loadPrep(k){const pr=PREP[k];if(pr.data||pr.st)return;ensureAudio
    try{S=SOMINT?null:mp3Quadros(new Uint8Array(ab));if(S&&Math.abs(S.N*1152/S.sr-info.duracao)<3){await pedAbrir(S,0);await pedAfinar(S)}else S=null}catch{S=null}
    ped.push(S);bufs.push(S?null:await ac.decodeAudioData(ab))}
   const B=info.batidas||[];
-  pr.data={prepared:true,has:Array.isArray(info.instrumentos)?INST.map(x=>info.instrumentos.includes(x.id)):null,stemBus:info.faixas.map(f=>STEM_BUS[f]??-1),classico:info.estilo==='classico',lend:info.emprestadas||null,solos:Array.isArray(info.solos)?info.solos:[],noKeys:!!(info.fontes&&info.fontes.teclado&&info.fontes.teclado!=='piano'&&info.fontes.teclado!=='vocals'),voz:!!(info.fontes&&info.fontes.teclado==='vocals'),ev:[],len:info.duracao,stems:bufs,ped,notes:info.notas,beats:B.length>8?B:null,bars:Array.isArray(info.posicoes)?new Set(info.posicoes.flatMap((v,i)=>v===1?[i]:[])):null,bpm:info.bpm||120,phase:B[0]||0,song:{title:pr.m.nome?(pr.m.artista?pr.m.artista+' – ':'')+pr.m.nome:info.titulo||pr.m.titulo,bpm:Math.round(info.bpm||120)}};pr.st=''}
+  let canto=null;if(pr.m.canto)try{canto=await(await fetch(base+'canto.json')).json()}catch{}
+  pr.data={prepared:true,canto:canto&&Array.isArray(canto.barras)?canto.barras:null,cantoMin:canto&&canto.min,cantoMax:canto&&canto.max,has:Array.isArray(info.instrumentos)?INST.map(x=>info.instrumentos.includes(x.id)):null,stemBus:info.faixas.map(f=>STEM_BUS[f]??-1),classico:info.estilo==='classico',lend:info.emprestadas||null,solos:Array.isArray(info.solos)?info.solos:[],noKeys:!!(info.fontes&&info.fontes.teclado&&info.fontes.teclado!=='piano'&&info.fontes.teclado!=='vocals'),voz:!!(info.fontes&&info.fontes.teclado==='vocals'),ev:[],len:info.duracao,stems:bufs,ped,notes:info.notas,beats:B.length>8?B:null,bars:Array.isArray(info.posicoes)?new Set(info.posicoes.flatMap((v,i)=>v===1?[i]:[])):null,bpm:info.bpm||120,phase:B[0]||0,song:{title:pr.m.nome?(pr.m.artista?pr.m.artista+' – ':'')+pr.m.nome:info.titulo||pr.m.titulo,bpm:Math.round(info.bpm||120)}};pr.st=''}
  catch{pr.st='Não consegui carregar essa música. Rode o preparar.py de novo.'}
  if(pr.data&&state==='lobby'&&songIdx!==PI0+k){if(C===pr.data)C=null;largarMusica(pr.data);pr.data=null}   // já escolheram outra enquanto carregava: não segura a memória
  renderSongs()}
@@ -952,7 +954,7 @@ function botPlay(p,now){const pt=performance.now();
  const e=TF[p.team];if(!e)return;
  if(e.inc){if(e.inc!==p.botInc){p.botInc=e.inc;if(e.q.length&&Math.random()<.15+.15*p.bot)setTimeout(()=>{if(state==='play'&&TF[p.team]===e&&e.inc)usePower(p)},500+Math.random()*600)}}
  else if(e.q.length&&now>p.botNext){p.botNext=now+3+Math.random()*5;usePower(p)}}
-function vacate(p){p.bot=0;p.joined=false;p.kb=false;p.pad=null;p.padKind=null;p.padId=null;p.padLost=null;p.quem=null;p.quemOk=false}
+function vacate(p){p.bot=0;p.joined=false;p.kb=false;p.pad=null;p.padKind=null;p.padId=null;p.padLost=null;p.quem=null;p.quemOk=false;if(p.micOn){p.micOn=false;micDesliga()}}
 function setMode(d){if(duel===d)return;duel=d;if(!d)for(const p of seats)if(p.team||p.bot)vacate(p);players=d?seats:seats.slice(0,NI);renderMode();renderCards()}
 const teamSize=t=>players.filter(q=>q.joined&&q.team===t).length;
 // Lugar vago para quem entra agora: no Duelo, no time com menos gente; de preferência um que já esteja com essas teclas.
@@ -1047,6 +1049,60 @@ function salvar(p){if(duel||TUT)return;const pt=performance.now(),sv=players.fil
 // alguém acabou de entrar em perigo: se o time tem uma ajuda na fila, os colegas são avisados (no máximo a cada 20 s por pessoa)
 function perigo(p,antes){if(duel||TUT||p.bot||!(antes>=PERIGO&&p.meter<PERIGO))return;const now=songNow(),e=TF[p.team];if(now-p.avisoT<20||!e||!e.q.some(it=>!it.atk))return;
  const cs=players.filter(q=>q.joined&&!q.bot&&q!==p&&q.team===p.team);if(!cs.length)return;p.avisoT=now;for(const q of cs)avisa(q,nomeP(p)+' precisa de ajuda','#ffb08a')}
+// ---------- cantar no microfone ----------
+// Quem está no lugar da Voz pode cantar em vez de apertar botões (botão "Cantar no microfone" no cartão do camarim; uma pessoa por vez).
+// A música traz a altura da voz em musicas/<pasta>/canto.json (barras [começo, fim, nota MIDI], de ferramentas/altura_voz.py).
+// O jogo ouve o microfone, acha a nota cantada (tomDe) e, para cada nota da pista da voz, olha se a pessoa estava cantando naquela hora:
+//  Fácil: basta haver voz. Médio, Difícil e Expert: a nota tem de estar a até MIC_TOL semitons da certa, em qualquer oitava.
+// A nota vale os mesmos pontos de uma nota tocada, então recordes e estrelas continuam comparáveis.
+// MIC.lat é o atraso do microfone (som saindo da caixa + som entrando), ajustável em "Controles e ajustes".
+const MIC_TOL=[0,2.5,1.8,1.2],MIC={an:null,buf:null,stream:null,hist:[],last:0,fake:null,err:'',lat:(()=>{const v=parseFloat(localStorage.getItem('qe-mic-lat'));return v>=0&&v<=.5?v:.12})()};
+// Nota (MIDI, com fração) de um trecho de som, ou 0 se não há voz. Método YIN, em metade da taxa para custar pouco. Devolve [nota, volume].
+function tomDe(buf,sr){const N=buf.length>>1,x=tomDe.x&&tomDe.x.length===N?tomDe.x:(tomDe.x=new Float32Array(N));let e=0;for(let i=0;i<N;i++){const v=(buf[2*i]+buf[2*i+1])*.5;x[i]=v;e+=v*v}
+ const rms=Math.sqrt(e/N),r=sr/2;if(rms<.012)return[0,rms];
+ const t0=Math.max(2,Math.floor(r/1000)),t1=Math.min(N>>1,Math.ceil(r/75)),W=N-t1,d=tomDe.d&&tomDe.d.length===t1+1?tomDe.d:(tomDe.d=new Float32Array(t1+1));
+ let soma=0,melhor=0,mv=1;d[0]=1;
+ for(let t=1;t<=t1;t++){let a=0;for(let i=0;i<W;i++){const q=x[i]-x[i+t];a+=q*q}soma+=a;d[t]=soma>0?a*t/soma:1}
+ for(let t=t0;t<=t1;t++){if(d[t]<.15){while(t<t1&&d[t+1]<d[t])t++;melhor=t;mv=d[t];break}if(d[t]<mv){mv=d[t];melhor=t}}
+ if(!melhor||mv>.3)return[0,rms];
+ let tt=melhor;if(melhor>t0&&melhor<t1){const a=d[melhor-1],b=d[melhor],c=d[melhor+1],den=a-2*b+c;if(den>0)tt=melhor+(a-c)/(2*den)}
+ return[69+12*Math.log2(r/tt/440),rms]}
+async function micLiga(){if(MIC.an)return true;MIC.err='';ensureAudio();
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){MIC.err='Este navegador não deixa usar o microfone aqui.';return false}
+ try{MIC.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});
+  const src=ac.createMediaStreamSource(MIC.stream);MIC.an=ac.createAnalyser();MIC.an.fftSize=2048;MIC.an.smoothingTimeConstant=0;src.connect(MIC.an);MIC.buf=new Float32Array(2048);return true}
+ catch(e){MIC.err=e&&e.name==='NotAllowedError'?'O navegador não liberou o microfone. Libere nas permissões do site e tente de novo.':'Não achei um microfone neste computador.';return false}}
+function micDesliga(){if(MIC.stream)for(const t of MIC.stream.getTracks())t.stop();MIC.stream=MIC.an=null;MIC.hist=[]}
+// lê o microfone (no máximo a cada 25 ms) e guarda [hora da música já descontado o atraso, nota, volume] dos últimos 2 s
+function micLe(now){const pt=performance.now();if(pt-MIC.last<25)return;MIC.last=pt;let m=0,v=0;
+ if(MIC.fake){const r=MIC.fake(now-MIC.lat);m=r||0;v=r?.2:0}else if(MIC.an){MIC.an.getFloatTimeDomainData(MIC.buf);[m,v]=tomDe(MIC.buf,ac.sampleRate)}
+ const H=MIC.hist;H.push([now-MIC.lat,m,v]);while(H.length&&H[0][0]<now-MIC.lat-2)H.shift()}
+// a nota da música na hora t (a barra que cobre t, ou a mais perto até 0,25 s), ou 0 se ali não há altura guardada
+function cantoEm(t){const B=C&&C.canto;if(!B||!B.length)return 0;let a=0,b=B.length-1;while(a<b){const m=(a+b+1)>>1;if(B[m][0]<=t)a=m;else b=m-1}
+ let melhor=0,md=.25;for(const k of[a,a+1]){const z=B[k];if(!z)continue;const dd=t<z[0]?z[0]-t:t>z[1]?t-z[1]:0;if(dd<md){md=dd;melhor=z[2]}}return melhor}
+const semis=(a,b)=>{const d=((a-b)%12+12)%12;return Math.min(d,12-d)};
+// a pessoa cantou a nota n? -1 não; 0 cantou no tom (ou é Fácil, ou não há altura guardada ali); 1 cantou perto do limite
+function cantou(p,n){const tol=MIC_TOL[p.diff]||0,alvo=tol?cantoEm(n.t):0;let r=-1;
+ for(const h of MIC.hist){if(h[0]<n.t-.12)continue;if(h[0]>n.t+.2)break;if(!h[1])continue;if(!alvo)return 0;const d=semis(h[1],alvo);if(d<=tol*.55)return 0;if(d<=tol)r=1}return r}
+function micPlay(p,now){micLe(now);const pt=performance.now(),lim=now-MIC.lat-.2;
+ for(let k=p.ptr;k<p.notes.length;k++){const n=p.notes[k];if(n.t>lim)break;if(n.done)continue;const q=cantou(p,n);if(q>=0)acerto(p,n,n.lane,fxOn(p.team,'afina',now)?0:q,now,pt)}
+ // nota longa: vale enquanto a voz continua; meio segundo calado solta a nota
+ const H=MIC.hist;let voz=false;for(let i=H.length-1;i>=0&&H[i][0]>now-MIC.lat-.5;i--)if(H[i][1]){voz=true;break}
+ if(!voz)for(const n of p.holds)if(n.hold===1){holdPts(p,n,now);n.hold=now>=n.t+n.d-.1?3:2}}
+// a pista de quem canta: as barras descem como as notas, e a posição de lado é a altura (grave à esquerda, agudo à direita); a bolinha na linha é a voz
+function drawCanto(p,now,P,cx,ty,hitY,L,r,pt){const B=C&&C.canto,col=INST[4].color;
+ const lo=(C.cantoMin||48)-2,hi=Math.max(lo+12,(C.cantoMax||72)+2),fx=m=>Math.max(-.92,Math.min(.92,((m-lo)/(hi-lo)*2-1)*.9));
+ let alvo=0;
+ if(B)for(let k=0;k<B.length;k++){const z=B[k];if(z[1]<now-.15)continue;if(z[0]>now+L)break;const q0=P(Math.max(-.12,z[0]-now)),q1=P(Math.min(L,z[1]-now)),f=fx(z[2]),agora=z[0]<=now&&z[1]>=now;if(agora)alvo=z[2];
+  const w0=q0.h*.075,w1=q1.h*.075;g.beginPath();g.moveTo(cx+f*q0.h-w0,q0.y);g.lineTo(cx+f*q1.h-w1,q1.y);g.lineTo(cx+f*q1.h+w1,q1.y);g.lineTo(cx+f*q0.h+w0,q0.y);g.closePath();
+  g.fillStyle=hexA(col,agora?.95:.6);g.fill();g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=1;g.stroke()}
+ // a voz de agora: a oitava mais perto da nota da música (ou do meio da pista), para grave e agudo caírem no mesmo lugar
+ const H=MIC.hist,h=H.length?H[H.length-1]:null,tp=P(0);
+ if(h&&h[1]&&now-MIC.lat-h[0]<.2){const ref=alvo||(lo+hi)/2;let m=h[1];while(m-ref>6)m-=12;while(ref-m>6)m+=12;
+  const tol=MIC_TOL[p.diff]||0,ok=!tol||(alvo&&semis(m,alvo)<=tol),bx=cx+fx(m)*tp.h,bc=ok?'#7dffb0':'#ffffff';
+  g.globalCompositeOperation='lighter';const gl=g.createRadialGradient(bx,hitY,0,bx,hitY,r*2.6);gl.addColorStop(0,hexA(bc,.8));gl.addColorStop(1,hexA(bc,0));g.fillStyle=gl;g.fillRect(bx-r*2.6,hitY-r*2.6,r*5.2,r*5.2);g.globalCompositeOperation='source-over';
+  g.fillStyle=bc;g.beginPath();g.arc(bx,hitY,r*.62,0,TAU);g.fill();g.strokeStyle='rgba(0,0,0,.7)';g.lineWidth=2;g.stroke()}
+ if(MIC_TOL[p.diff]&&!(B&&B.length)){g.fillStyle='rgba(255,243,224,.7)';g.font=`600 ${Math.max(13,tp.h*.11)|0}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.fillText('Sem altura guardada: vale cantar na hora',cx,hitY-r*3)}}
 function usePower(p){if(state!=='play')return;
  const now=songNow(),t=p.team,e=TF[t],pt=performance.now(),say=(x,c)=>{p.pop={t:x,c:c||'#ffe08a',b:pt}};
  if(e.inc){   // defesa: abafar o ataque que está chegando, gastando o primeiro poder da fila
@@ -1289,7 +1345,7 @@ function trechosHtml(p){if(!p.notes.length||!C)return'';const{B,pior}=trechos(p.
  return`<svg class="gr" viewBox="0 0 100 36" preserveAspectRatio="none" role="img" aria-label="Acerto ao longo da música">${B.map((x,k)=>{if(!x.tot)return`<rect x="${(k*w+.4).toFixed(2)}" y="34" width="${(w-.8).toFixed(2)}" height="2" fill="#3b3e45"/>`;
    const r=x.hit/x.tot,h=4+r*32;return`<rect x="${(k*w+.4).toFixed(2)}" y="${(36-h).toFixed(1)}" width="${(w-.8).toFixed(2)}" height="${h.toFixed(1)}" rx=".6" fill="${r>=.9?'#46e08a':r>=.6?'#ffc94d':'#ff6b6b'}"${x===pior?' stroke="#fff" stroke-width=".7"':''}/>`}).join('')}</svg>
   <p class="grl">${pior?`Onde mais errou: de ${mmss(pior.a)} a ${mmss(pior.b)} (${pct(pior.hit/pior.tot)} de acerto)`:'Acerto ao longo da música: nenhum trecho ruim'}</p>`}
-window.QETEST={jogadores:()=>players,custo:n=>{const t=performance.now();for(let i=0;i<n;i++)draw();g.getImageData(0,0,1,1);return(performance.now()-t)/n},
+window.QETEST={jogadores:()=>players,mic:MIC,tomDe,cantoEm,musica:()=>C,custo:n=>{const t=performance.now();for(let i=0;i<n;i++)draw();g.getImageData(0,0,1,1);return(performance.now()-t)/n},
  // partes do desenho, em ms por quadro (para achar o que pesa): palco, cada pista, base em cache das pistas, e o quadro inteiro
  partes:n=>{const fl=()=>g.getImageData(0,0,1,1),med=f=>{fl();const t=performance.now();for(let i=0;i<n;i++)f();fl();return +((performance.now()-t)/n).toFixed(2)};
   const pt=performance.now(),now=songDraw(pt),hum=players.filter(p=>p.joined);
@@ -1307,6 +1363,7 @@ function cardHtml(p){const who=duel?' no '+TEAMS[p.team].n:'';
   <p class="pwk"><kbd style="--lc:var(--tung)">${powerLabel(p)}</kbd><span><b>Poderes</b> ${P_HELP[p.i].map(id=>HELPS[id].n).join(' / ')}${duel?`<br>ataques: ${P_ATK[p.i].map(id=>ATKS[id].n).join(' / ')}`:''}</span></p>
   <p class="st">${p.bot?'Rival do jogo ('+BOTN[p.bot]+'): toca sozinho, solta poderes e ataca.':p.joined?(p.pad!=null?'No controle '+padNum(p.pad)+padLado(p)+(p.kb?' e no teclado.':'.'):'Pronto, no teclado. Um controle também pode entrar aqui.'):'Lugar vago. Aperte uma das teclas ou um botão do controle.'}${!songHas(p.i)?` <b>Esta música não tem ${p.ins.name.toLowerCase()}: este lugar fica desativado nela.</b>`:p.i===2&&vozAgora()?' <b>Esta música não tem teclado: neste lugar você toca a melodia da voz.</b>':''}</p>
   ${p.joined&&!p.bot?`<p class="quem">Quem toca: <button class="ghost" data-q="${p.s}" title="Trocar o nome deste lugar">${p.quem?esc(p.quem):'Convidado'} ▸</button></p>`:''}
+  ${p.joined&&!p.bot&&p.i===4?`<p class="quem">Microfone: <button class="ghost" data-mic="${p.s}" aria-pressed="${!!p.micOn}" title="Cantar em vez de apertar os botões">${p.micOn?'Cantando no microfone ✓':'Cantar no microfone'}</button></p>`:''}
   ${(()=>{if(!p.joined||p.bot)return'';const rk=recKeyOf(songIdx),k=p.ins.id+':'+p.diff,r=(REC[rk]||{})[k],m=p.quem&&((RECP[p.quem]||{})[rk]||{})[k];
     const casa=r?`${pct(r.a)}, ${starTxt(starsOf(r.a))}${r.por?' ('+esc(r.por)+')':''}`:'';
     return p.quem?(m||r?`<p class="alvo">${m?`Seu melhor: ${pct(m.a)}, ${starTxt(starsOf(m.a))}`:'Sua primeira vez nesta música'}${r?`<br>Da casa: ${casa}`:''}</p>`:''):r?`<p class="alvo">Seu alvo: ${casa}</p>`:''})()}
@@ -1393,6 +1450,7 @@ $('#cards').onclick=e=>{const b=e.target.closest('button');if(!b)return;ensureAu
  if(b.dataset.b){const p=players[b.dataset.b],n=((p.bot||0)+1)%BOTN.length;if(!p.joined&&!cabe(p))hint(naoCabe(p));else{vacate(p);if(n){p.bot=n;p.joined=true}}}
  else if(b.dataset.j){const p=players[b.dataset.j];if(p.joined)vacate(p);else if(!cabe(p))hint(naoCabe(p));else claimKb(p)}
  else if(b.dataset.q){quemTroca(players[b.dataset.q],true);return}
+ else if(b.dataset.mic){const p=players[b.dataset.mic];if(p.micOn){p.micOn=false;micDesliga();renderCards()}else micLiga().then(ok=>{if(ok){for(const q of seats)q.micOn=false;p.micOn=true;hint('Microfone ligado. Use fone de ouvido ou cante perto do microfone, para ele não ouvir a caixa de som.')}else hint(MIC.err);renderCards()});return}
  else{players[b.dataset.p].diff=+b.dataset.d}renderCards()};
 $('#cards').onchange=e=>{const s=e.target.closest('select[data-ks]');if(!s)return;setKeys(players[s.dataset.ks],+s.value);renderCards()};
 // ---------- festa ----------
@@ -1483,6 +1541,7 @@ if(RECARQ)fetch('recordes.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).
 $('#nspd').value=String(NSPD);$('#nspd').onchange=e=>{NSPD=+e.target.value||1;try{localStorage.setItem('qe-velocidade',NSPD)}catch{}};
 $('#marc').checked=MARC;$('#marc').onchange=e=>{MARC=e.target.checked;try{localStorage.setItem('qe-marcador',MARC?'1':'0')}catch{}};
 // A música que já estava carregada foi aberta do outro jeito: solta e carrega de novo.
+{const e=$('#miclat'),v=$('#miclatv'),mostra=()=>{v.textContent=Math.round(MIC.lat*1000)+' ms'};e.value=Math.round(MIC.lat*1000);mostra();e.oninput=()=>{MIC.lat=e.value/1000;mostra();try{localStorage.setItem('qe-mic-lat',MIC.lat)}catch{}}}
 $('#tlivre').checked=TLIVRE;$('#tlivre').onchange=e=>{TLIVRE=e.target.checked;try{localStorage.setItem('qe-turne-livre',TLIVRE?'1':'0')}catch{}renderSongs()};
 $('#somint').checked=SOMINT;$('#somint').onchange=e=>{SOMINT=e.target.checked;try{localStorage.setItem('qe-som-inteiro',SOMINT?'1':'0')}catch{}
  if(state!=='lobby')return;for(const q of PREP)if(q.data){if(C===q.data)C=null;largarMusica(q.data);q.data=null}
@@ -1599,7 +1658,7 @@ async function startShow(tc){previaStop();if(tc)TR=null;RATE=TR?TR.rate:1;SEEK=T
  if(tc&&tc.tut==='poder')TF[TUT.p.team].q.push({id:P_HELP[TUT.p.i].find(id=>HELPS[id].t>=10),atk:0});   // o passo do poder já começa com um na fila
  LEND=!tc&&C.prepared&&C.lend&&!players.some(q=>q.joined&&q.i===2)?C.lend.trechos:[];lendG={z:null,v:.85};
  for(const p of players){Object.assign(p,{score:0,base:0,acc:0,streak:0,max:0,mult:1,meter:60,hits:0,perf:0,miss:0,over:0,ptr:0,on:true,fx:[],pop:null,held:[0,0,0,0,0],holds:[],shield:0,salvou:0,aviso:null,avisoT:-99,pw:null,pwUsed:0,nh:0,na:0,abaf:0,tn:0,ts:0,tk:[],rec:null,botNext:12,botInc:null});
-  p.notes=tc?(p===TUT.p?tc.notes.map(n=>({...n,done:0,hit:0})):[]):p.joined&&!semTecl(p)?fold4(chartFor(p.i,DIFF[p.diff].tier,nlOf(p)),nlOf(p)):[];if(LEND.length&&p.i===0&&p.joined)p.notes=[...p.notes,...lendNotes(p)].sort((a,b)=>a.t-b.t);p.solos=soloSetup(p);p.soloMsg=null;p.pre=new Float64Array(p.notes.length+1);p.maxS=maxScore(p.notes);p.accMax=accScore(p.notes,p.pre);if(p.bot&&p.joined)for(const n of p.notes)n.bh=Math.random()<BOTA[p.bot];   // quais notas o rival vai acertar
+  p.notes=tc?(p===TUT.p?tc.notes.map(n=>({...n,done:0,hit:0})):[]):p.joined&&!semTecl(p)?fold4(chartFor(p.i,DIFF[p.diff].tier,nlOf(p)),nlOf(p)):[];if(LEND.length&&p.i===0&&p.joined)p.notes=[...p.notes,...lendNotes(p)].sort((a,b)=>a.t-b.t);p.solos=soloSetup(p);p.soloMsg=null;p.canta=!!(p.joined&&!p.bot&&p.i===4&&p.micOn&&!tc&&(MIC.an||MIC.fake));p.pre=new Float64Array(p.notes.length+1);p.maxS=maxScore(p.notes);p.accMax=accScore(p.notes,p.pre);if(p.bot&&p.joined)for(const n of p.notes)n.bh=Math.random()<BOTA[p.bot];   // quais notas o rival vai acertar
   if(TR)for(const n of p.notes)if(n.t<TR.a)n.done=n.hit=1;   // treino: o que vem antes do trecho não conta nem aparece
   if(p.notes.length&&!tc&&!TR)markPhrases(p);if(semTecl(p)||!players.some(q=>q.joined&&q.i===p.i))buses[p.i].gain.value=.85}
  lat=ac.outputLatency||ac.baseLatency||0;evIdx=0;band=[false,false];
@@ -1635,7 +1694,7 @@ function setOn(p,on){if(p.on===on)return;p.on=on;buses[p.i].gain.setTargetAtTime
 function semTecl(p){return!!C&&!instIn(p.i)}   // lugar que a música não tem (era só o teclado: daí o nome)
 function press(p,l,et){
  if(p.bot||(TUT&&p!==TUT.p))return;
- if(l>=nlOf(p))return;p.held[l]=1;if(state!=='play'||semTecl(p))return;const now=songAt(et?evT(et):performance.now());if(now<-.3)return;
+ if(l>=nlOf(p))return;p.held[l]=1;if(state!=='play'||semTecl(p)||p.canta)return;const now=songAt(et?evT(et):performance.now());if(now<-.3)return;
  // l é a posição da tecla; com Acorde trocado, a posição l mostra as notas da pista 4-l
  const ln=mirrored(p,now)?nlOf(p)-1-l:l,wk=winK(p,now),ok=WIN.ok*wk;
  // O toque fica com a nota mais antiga ainda dentro da janela (a regra do Guitar Hero e do Rock Band), e não com a mais próxima:
@@ -1674,7 +1733,7 @@ function update(){
  const now=songNow();updateLend(now);
  for(const p of players){if(!p.joined)continue;
   if(p.bot)botPlay(p,now);
-  const ok=WIN.ok*winK(p,now);
+  const ok=p.canta?MIC.lat+.25:WIN.ok*winK(p,now);if(p.canta)micPlay(p,now);
   // Nota ligada na mesma pista da anterior: se a anterior foi acertada e a tecla continua apertada, ela toca sozinha (não leva palhetada).
   if(!semTecl(p))for(let k=p.ptr;k<p.notes.length;k++){const n=p.notes[k];if(n.t>now)break;if(n.done||!(n.fx&FX.LIG)||!n.pv||!n.pv.hit||n.pv.lane!==n.lane)continue;const l=mirrored(p,now)?nlOf(p)-1-n.lane:n.lane;if(p.held[l])acerto(p,n,l,1,now,performance.now())}
   while(p.ptr<p.notes.length&&p.notes[p.ptr].t<now-ok*(p.notes[p.ptr].fx&FX.LIG?LIG_K:1)){const n=p.notes[p.ptr];if(!n.done){n.done=1;if(n.ph)n.ph.fail=true;miss(p)}p.ptr++}
@@ -2032,7 +2091,7 @@ function drawHwy0(p,now,pt,mic){const NL=nlOf(p);
  g.globalCompositeOperation='source-over';
  {const hb2=g.createLinearGradient(0,hitY-3,0,hitY+3);hb2.addColorStop(0,'#f2f4f8');hb2.addColorStop(.5,'#9097a4');hb2.addColorStop(1,'#3d424c');g.fillStyle='rgba(0,0,0,.6)';g.fillRect(cx-tp.h,hitY-2,tp.h*2,7);g.fillStyle=hb2;g.fillRect(cx-tp.h,hitY-4,tp.h*2,7);g.fillStyle='rgba(255,255,255,.75)';g.fillRect(cx-tp.h,hitY-4,tp.h*2,1.2);g.fillStyle=hexA(col,.8);g.fillRect(cx-tp.h,hitY+3,tp.h*2,1.5)}
  // alvos: botões de traste
- for(let l=0;l<NL;l++){const lx=cx+((l+.5)*2/NL-1)*tp.h,on=p.held[l],lc=LANES[l],rt=r*1.2,sp=capSprite(lc,on),k=rt/GR,sw=sp.c.width*k;
+ if(!p.canta)for(let l=0;l<NL;l++){const lx=cx+((l+.5)*2/NL-1)*tp.h,on=p.held[l],lc=LANES[l],rt=r*1.2,sp=capSprite(lc,on),k=rt/GR,sw=sp.c.width*k;
   if(on){g.globalCompositeOperation='lighter';const hg=g.createRadialGradient(lx,hitY,0,lx,hitY,r*2.4);hg.addColorStop(0,hexA(lc,.75));hg.addColorStop(1,hexA(lc,0));g.fillStyle=hg;g.beginPath();g.arc(lx,hitY,r*2.4,0,TAU);g.fill();g.globalCompositeOperation='source-over'}
   g.drawImage(sp.c,lx-sw/2,hitY-sw/2,sw,sw);
   const ly=hitY+sp.dy*k+1;g.font=`700 ${Math.max(11,rt*.72)|0}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.textBaseline='middle';
@@ -2048,9 +2107,10 @@ function drawHwy0(p,now,pt,mic){const NL=nlOf(p);
   if(glow){g.globalCompositeOperation='lighter';g.fillStyle=hexA(lc,.35);g.save();g.lineWidth=w0*2.4;g.strokeStyle=hexA(lc,.3);g.lineJoin='round';g.stroke();g.restore();g.globalCompositeOperation='source-over'}
   g.fillStyle=hexA(glow?'#fff3e0':lc,a);g.fill();g.strokeStyle=hexA(lc,Math.min(1,a+.25));g.lineWidth=1.5;g.stroke();
   if(!(ef&(FX.BEND|FX.VIB))&&a>.3){g.strokeStyle=`rgba(255,255,255,${.4*a})`;g.lineWidth=Math.max(1,w0*.5);g.beginPath();g.moveTo(x0,q0.y);g.lineTo(x1,q1.y);g.stroke()}};
- for(const n of p.holds){if(n.hold===1)tail(n.hk??dl(n),0,n.t+n.d-now,.9,1,n.fx,n.t-now);else if(n.hold===2)tail(dl(n),0,n.t+n.d-now,.18,0,n.fx,n.t-now)}
+ if(!p.canta)for(const n of p.holds){if(n.hold===1)tail(n.hk??dl(n),0,n.t+n.d-now,.9,1,n.fx,n.t-now);else if(n.hold===2)tail(dl(n),0,n.t+n.d-now,.18,0,n.fx,n.t-now)}
  // notas
- for(let k=Math.max(0,p.ptr-6);k<p.notes.length;k++){const n=p.notes[k],dt=n.t-now;if(dt>L)break;if(n.hit||dt<-.2)continue;const ln=dl(n),en=n.ph&&!n.ph.fail,nc=fz?'#8f8489':el?'#46c8ff':LANES[ln];const ef=n.fx||0;if(n.d)tail(ln,dt,dt+n.d,n.done?.18:.6,0,ef,dt);const q=P(dt),gx=cx+((ln+.5)*2/NL-1)*q.h,gr=q.h/NL5*.62*(ef&FX.GHOST?.64:ef&FX.LIG?.8:ef&FX.AC?1.14:1);if(ef&FX.SLIDE&&!n.done){const m=p.notes[k+1];if(m&&m.t-n.t>.02&&m.t-n.t<.7&&m.t-now<L){const q2=P(m.t-now),x2=cx+((dl(m)+.5)*2/NL-1)*q2.h;g.strokeStyle=hexA(nc,.75);g.lineWidth=Math.max(2,gr*.22);g.lineCap='round';g.beginPath();g.moveTo(gx,q.y);g.lineTo(x2,q2.y);g.stroke()}}g.globalAlpha=(dt<0?Math.max(0,1+dt/.14):1)*blink;
+ if(p.canta)drawCanto(p,now,P,cx,ty,hitY,L,r,pt);
+ if(!p.canta)for(let k=Math.max(0,p.ptr-6);k<p.notes.length;k++){const n=p.notes[k],dt=n.t-now;if(dt>L)break;if(n.hit||dt<-.2)continue;const ln=dl(n),en=n.ph&&!n.ph.fail,nc=fz?'#8f8489':el?'#46c8ff':LANES[ln];const ef=n.fx||0;if(n.d)tail(ln,dt,dt+n.d,n.done?.18:.6,0,ef,dt);const q=P(dt),gx=cx+((ln+.5)*2/NL-1)*q.h,gr=q.h/NL5*.62*(ef&FX.GHOST?.64:ef&FX.LIG?.8:ef&FX.AC?1.14:1);if(ef&FX.SLIDE&&!n.done){const m=p.notes[k+1];if(m&&m.t-n.t>.02&&m.t-n.t<.7&&m.t-now<L){const q2=P(m.t-now),x2=cx+((dl(m)+.5)*2/NL-1)*q2.h;g.strokeStyle=hexA(nc,.75);g.lineWidth=Math.max(2,gr*.22);g.lineCap='round';g.beginPath();g.moveTo(gx,q.y);g.lineTo(x2,q2.y);g.stroke()}}g.globalAlpha=(dt<0?Math.max(0,1+dt/.14):1)*blink;
   // nota de uma frase de energia: estrela
   if(en&&!n.done)starGem(gx,q.y,gr,nc,pt);else gem(gx,q.y,gr,nc,n.done);if(ef&&!n.done)fxMark(ef,gx,q.y,gr,!!n.d);g.globalAlpha=1}
  // Notas fantasma: desenhadas como notas de verdade, mas não contam

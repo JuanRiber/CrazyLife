@@ -974,6 +974,12 @@ def preparar(arq):
     except Exception as e:
         print(f"  Obs.: não consegui tirar a capa ({e}).")
     fontes = {"guitarra": "guitar" if "gtr" in instrumentos else "nenhuma", "teclado": "piano" if "keys" in instrumentos else "nenhum"}
+    try:      # altura da voz, para cantar no microfone (ferramentas/altura_voz.py); sem ela, o microfone vale só pelo ritmo
+        if "voz" in instrumentos:
+            import altura_voz
+            altura_voz.fazer(pasta)
+    except Exception as e:
+        print(f"  Obs.: não consegui guardar a altura da voz ({e}).")
     salvar(pasta, nome, dur, bpm, batidas, posicoes, notas, fontes, instrumentos, [FAIXA[k] for k in INSTRUMENTOS])
 
 

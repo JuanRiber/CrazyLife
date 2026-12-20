@@ -339,20 +339,13 @@ Desde 20/12/2026 a pasta é um repositório git, só neste computador (não vai 
 - Voltar um arquivo ao que estava na última gravação: `git restore <arquivo>`.
 - Ver um arquivo como era numa gravação antiga: `git show <gravação>:<arquivo>`.
 
-As cópias `index.antes-*.html` e `notas.antes-*.json` continuam na pasta e também estão no histórico. As ferramentas ainda criam as `notas.antes-*.json`.
+As cópias antigas do jogo (`index.antes-*.html`, `jogar.antes-*.command` e `preparar.antes-*.py`) saíram da pasta em 20/12/2026 e estão na primeira gravação, `8238b4c`. Para ver quais são: `git show --stat --oneline 8238b4c -- "*antes-*"`. Para trazer uma de volta: `git restore --source=8238b4c index.antes-visual.html`. Daqui para a frente, grave antes de mexer no jogo em vez de copiar o arquivo. As `notas.antes-*.json` continuam na pasta das músicas, e as ferramentas ainda criam essas.
 
 ## Pastas
 
 - `index.html`: o jogo
 - `ferramentas/servidor_jogo.py`: o servidor do jogo, que pausa o preparo durante o show
-- `index.antes-pausa-preparo.html`, `jogar.antes-pausa-preparo.command`: o jogo e o lançador antes da pausa do preparo
-- `index.antes-notas-painel.html`: o jogo antes das notas com volume e do painel novo
-- `index.antes-visual.html`: o jogo antes do visual novo (braço de madeira, telão, fumaça e faíscas)
-- `index.antes-festa.html`: o jogo antes do Modo Festa
-- `index.antes-aviso.html`: o jogo antes de mudar o lugar do aviso do tutorial
-- `index.antes-turne.html`: o jogo antes da turnê, do rival do jogo e da velocidade das notas
-- `index.antes-lista2.html`: o jogo antes da segunda leva (camarim que lembra, busca, prévia, treino e o resto)
-- `index.antes-melhorias.html`, `preparar.antes-melhorias.py`, `musicas/lista.antes-melhorias.json`: como estavam antes das melhorias de 13/12/2026 (recordes, marcador, destaques, nomes e tutorial)
+- `musicas/lista.antes-melhorias.json`: a lista de músicas antes das melhorias de 13/12/2026 (as cópias antigas do jogo estão no git: veja "Histórico (git)")
 - `docs/`: o desenho dessas melhorias
 - `preparar.py`: o preparo das músicas
 - `musicas/`: músicas já preparadas (faixas e notas)

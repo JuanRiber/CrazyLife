@@ -30,4 +30,4 @@ O preparo de músicas (a fila do DOWNloader ou o `preparar.command`) usa até 4 
 
 ## Cópias de antes
 
-`index.antes-pausa-preparo.html` e `jogar.antes-pausa-preparo.command`.
+`index.antes-pausa-preparo.html` e `jogar.antes-pausa-preparo.command`. Saíram da pasta em 20/12/2026; estão no git, na gravação `8238b4c`.

@@ -84,6 +84,24 @@
   .chip.falhou, .chip.sumiu { color: var(--err); border-color: color-mix(in srgb, var(--err) 45%, transparent); }
   .editar { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; padding-top: 8px; }
   .editar input { flex: 1; min-width: 140px; }
+  .msg.ok { color: var(--mute); }
+  .montada { background: var(--steel); border: 1px solid var(--tung2); border-radius: 14px; padding: 14px 16px; margin-top: 14px; }
+  .montada[hidden] { display: none; }
+  .montada .topo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+  .montada h2 { font: 600 15px "Barlow Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--tung); margin: 0; }
+  .montada ol { list-style: none; margin: 0; padding: 0; counter-reset: item; }
+  .montada li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); counter-increment: item; }
+  .montada li::before { content: counter(item); color: var(--mute); font: 600 14px "Barlow Condensed", sans-serif; min-width: 18px; text-align: right; }
+  .montada .item { flex: 1; min-width: 0; }
+  .montada .item .nome { font: 600 17px/1.25 "Barlow Condensed", sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .montada .item .nome .art { color: var(--mute); font-weight: 500; }
+  .montada .item .sob { color: var(--mute); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .montada .item .sob.erro { color: var(--err); white-space: normal; }
+  .montada .tirar { background: none; border: 0; color: var(--mute); font-size: 20px; line-height: 1; cursor: pointer; padding: 2px 6px; }
+  .montada .tirar:hover { color: var(--err); }
+  .montada li.vazia { color: var(--mute); font-size: 14px; padding: 10px 0 4px; counter-increment: none; }
+  .montada li.vazia::before { content: none; }
+  .montada .acoes { display: flex; gap: 14px; align-items: center; justify-content: flex-end; margin-top: 12px; }
   .vazio { color: var(--mute); text-align: center; padding: 26px; border: 1px dashed var(--line); border-radius: 12px; }
   .aviso { color: var(--mute); font-size: 12px; margin-top: 32px; text-align: center; }
 
@@ -111,12 +129,24 @@
         </label>
         <label id="op-preparar" hidden><input type="checkbox" id="preparar" checked> Preparar para o jogo</label>
         <label><input type="checkbox" id="playlist"> Playlist inteira</label>
+        <label title="Cada link colado entra numa lista; nada baixa até você mandar baixar a lista."><input type="checkbox" id="montar"> Montar lista</label>
       </div>
       <span class="contador" id="contador"></span>
       <button class="botao" id="btn" type="submit">Baixar</button>
     </div>
     <div class="msg" id="msg"></div>
   </form>
+
+  <section class="montada" id="montada" hidden>
+    <div class="topo">
+      <h2 id="montada-titulo">Sua lista</h2>
+      <button class="link" type="button" id="limpar-lista">Limpar lista</button>
+    </div>
+    <ol id="montada-itens"></ol>
+    <div class="acoes">
+      <button class="botao" type="button" id="baixar-lista">Baixar a lista</button>
+    </div>
+  </section>
 
   <div class="fila" id="fila"></div>
 
@@ -152,11 +182,22 @@ const links = () => ($("texto").value.match(/https?:\/\/[^\s<>"']+/g) || []);
 $("qualidade").value = localStorage.getItem("dl-qualidade") || "320";
 $("preparar").checked = localStorage.getItem("dl-preparar") !== "0";
 $("qualidade").onchange = () => localStorage.setItem("dl-qualidade", $("qualidade").value);
+$("montar").checked = localStorage.getItem("dl-montar") === "1";
+$("montar").onchange = () => { localStorage.setItem("dl-montar", $("montar").checked ? "1" : "0"); desenharLista(); };
 $("preparar").onchange = () => localStorage.setItem("dl-preparar", $("preparar").checked ? "1" : "0");
 
 $("texto").addEventListener("input", () => {
   const n = new Set(links()).size;
   $("contador").textContent = n > 1 ? `${n} links` : "";
+});
+// Com "Montar lista", colar um link já põe ele na lista e deixa a caixa livre para o próximo.
+$("texto").addEventListener("paste", (e) => {
+  if (!$("montar").checked) return;
+  const colado = (e.clipboardData || window.clipboardData)?.getData("text") || "";
+  if (!/https?:\/\//.test(colado)) return;
+  e.preventDefault();
+  $("msg").textContent = "";
+  porNaLista($("texto").value + "\n" + colado);
 });
 $("texto").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) $("form").requestSubmit();
@@ -164,7 +205,12 @@ $("texto").addEventListener("keydown", (e) => {
 
 $("form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  $("msg").textContent = "";
+  $("msg").textContent = ""; $("msg").className = "msg";
+  if ($("montar").checked) {
+    const n = porNaLista($("texto").value);
+    if (!n) $("msg").textContent = "Cole pelo menos um link (começando com http:// ou https://).";
+    return;
+  }
   $("btn").disabled = true;
   try {
     const r = await JSON_POST("/api/baixar", { texto: $("texto").value, qualidade: $("qualidade").value,
@@ -298,6 +344,109 @@ async function renderAgora() {
   const campo = document.querySelector(".editar .ed-nome");
   if (campo) { campo.focus(); campo.select(); }
 }
+
+// ---------------------------------------------------------------- lista montada
+// Fica guardada no navegador: fechar a tela não perde a lista.
+let lista = [];
+try { lista = JSON.parse(localStorage.getItem("dl-lista") || "[]").filter((i) => i && i.link); } catch (_) { lista = []; }
+const guardarLista = () => localStorage.setItem("dl-lista", JSON.stringify(lista));
+
+function porNaLista(texto) {
+  const novos = [...new Set(texto.match(/https?:\/\/[^\s<>"']+/g) || [])]
+    .map((u) => u.replace(/[.,;:!?)\]}]+$/, ""));
+  let postos = 0, repetidos = 0;
+  for (const link of novos) {
+    if (lista.some((i) => i.link === link)) { repetidos++; continue; }
+    lista.push({ link, estado: "vendo" });
+    postos++;
+    verLink(link);
+  }
+  $("texto").value = ""; $("contador").textContent = "";
+  if (repetidos) { $("msg").className = "msg ok"; $("msg").textContent = repetidos > 1 ? `${repetidos} links já estavam na lista.` : "Esse link já estava na lista."; }
+  guardarLista(); desenharLista();
+  $("texto").focus();
+  return postos + repetidos;
+}
+
+async function verLink(link) {
+  let d = {};
+  try {
+    const r = await JSON_POST("/api/ver", { link, playlist: $("playlist").checked });
+    d = await r.json();
+  } catch (_) { d = { erro: "Não consegui ver o link agora." }; }
+  const item = lista.find((i) => i.link === link);
+  if (!item) return;  // tirado da lista enquanto olhava
+  if (d.erro) Object.assign(item, { estado: "erro", erro: d.erro });
+  else Object.assign(item, { estado: "ok", artista: d.artista || "", nome: d.nome || "", playlist: !!d.playlist, motivo: d.motivo || "" });
+  guardarLista(); desenharLista();
+}
+
+function htmlItem(i, k) {
+  let nome, sob;
+  if (i.estado === "ok") {
+    nome = i.playlist ? `<span class="art">Playlist — </span>${esc(i.nome)}` : titulo(i.artista, i.nome);
+    sob = `<div class="sob">${esc(i.link)}</div>`;
+  } else {
+    nome = esc(i.link);
+    sob = i.estado === "erro" ? `<div class="sob erro">${esc(i.erro)} Na hora de baixar, ele tenta mesmo assim.</div>`
+                              : `<div class="sob">Vendo que música é…</div>`;
+  }
+  const chip = i.motivo ? `<span class="chip ${i.motivo.startsWith("Já está no jogo") ? "no_jogo" : ""}" title="Fica de fora quando baixar a lista">${esc(i.motivo.replace(/\.$/, ""))}</span>` : "";
+  return `<li><div class="item"><div class="nome">${nome}</div>${sob}</div>${chip}
+          <button class="tirar" type="button" data-tirar="${k}" title="Tirar da lista" aria-label="Tirar da lista">×</button></li>`;
+}
+
+function desenharLista() {
+  const ligada = $("montar").checked;
+  $("btn").textContent = ligada ? "Pôr na lista" : "Baixar";
+  $("texto").placeholder = ligada ? "Cole um link: ele entra na lista e a caixa fica livre para o próximo…"
+                                  : "Cole um ou mais links (um por linha)…";
+  $("montada").hidden = !ligada && !lista.length;
+  const vao = lista.filter((i) => !i.motivo).length;
+  $("montada-titulo").textContent = lista.length ? `Sua lista · ${lista.length} ${lista.length > 1 ? "links" : "link"}` : "Sua lista";
+  trocar($("montada-itens"), lista.length ? lista.map(htmlItem).join("")
+    : `<li class="vazia">Vazia. Cole os links na caixa acima, um de cada vez.</li>`);
+  $("baixar-lista").textContent = vao ? `Baixar a lista (${vao})` : "Baixar a lista";
+  $("baixar-lista").disabled = !vao;
+  $("limpar-lista").hidden = !lista.length;
+}
+
+$("montada-itens").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tirar]");
+  if (!b) return;
+  lista.splice(Number(b.dataset.tirar), 1);
+  guardarLista(); desenharLista();
+});
+
+$("limpar-lista").addEventListener("click", () => {
+  if (lista.length > 3 && !confirm(`Tirar os ${lista.length} links da lista?`)) return;
+  lista = []; guardarLista(); desenharLista();
+});
+
+$("baixar-lista").addEventListener("click", async () => {
+  const vao = lista.filter((i) => !i.motivo);
+  const fora = lista.length - vao.length;
+  if (!vao.length) return;
+  $("baixar-lista").disabled = true;
+  $("msg").textContent = ""; $("msg").className = "msg";
+  try {
+    const r = await JSON_POST("/api/baixar", { texto: vao.map((i) => i.link).join("\n"), qualidade: $("qualidade").value,
+      playlist: $("playlist").checked, preparar: temJogo && $("preparar").checked });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.erro || "Não consegui começar.");
+    lista = [];
+    guardarLista();
+    if (fora) { $("msg").className = "msg ok"; $("msg").textContent = `${fora} ${fora > 1 ? "músicas já estavam" : "música já estava"} no jogo e ${fora > 1 ? "ficaram" : "ficou"} de fora.`; }
+    atualizar();
+  } catch (err) {
+    $("msg").textContent = err.message;
+  } finally {
+    desenharLista();
+  }
+});
+
+desenharLista();
+for (const i of lista) if (i.estado === "vendo") verLink(i.link);  // a tela fechou no meio
 
 setInterval(atualizar, 1000);
 atualizar();

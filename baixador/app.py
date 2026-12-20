@@ -18,7 +18,7 @@ from flask import Flask, abort, jsonify, request, send_from_directory
 
 import fila
 import jogo as J
-from baixar_mp3 import QUALIDADES, ErroDownload, baixar, extrair_links
+from baixar_mp3 import QUALIDADES, ErroDownload, baixar, extrair_links, ver_link
 
 PORTA = 8790
 HOSTS = {f"127.0.0.1:{PORTA}", f"localhost:{PORTA}"}
@@ -113,6 +113,21 @@ def api_baixar():
     for tid in ids:
         threading.Thread(target=_executar, args=(tid,), daemon=True).start()
     return jsonify(ids=ids)
+
+
+@app.post("/api/ver")
+def api_ver():
+    """Para a lista da tela: o que é um link (artista e nome, playlist, se já está no jogo), sem baixar."""
+    dados = request.get_json(silent=True) or {}
+    links = extrair_links(str(dados.get("link") or ""))
+    if not links:
+        return jsonify(erro="Isso não parece um link."), 400
+    try:
+        return jsonify(link=links[0], **ver_link(links[0], playlist=bool(dados.get("playlist"))))
+    except ErroDownload as e:
+        return jsonify(link=links[0], erro=str(e)), 200
+    except Exception as e:  # noqa: BLE001 — a lista mostra o problema e deixa baixar mesmo assim
+        return jsonify(link=links[0], erro=f"Não consegui ver o link: {e}"), 200
 
 
 @app.get("/api/estado")

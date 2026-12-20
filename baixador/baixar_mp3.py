@@ -123,21 +123,44 @@ def verificar_ffmpeg() -> None:
 
 # ---------------------------------------------------------------- download
 
+def _nomear(info: dict) -> dict:
+    """Decide artista, nome, nome do arquivo e pasta da música (campos dl_*) a partir do info do yt-dlp."""
+    artista, nome = artista_e_nome(info)
+    base = nome_do_arquivo(artista, nome)
+    if J.slug(base) == "musica" and info.get("id"):
+        # Título sem letras latinas (ex.: "Кино - Группа крови"): o preparo daria a pasta
+        # "musica" a todas. O id do vídeo deixa o nome único.
+        base = nome_do_arquivo(artista, f"{nome} [{info['id']}]")
+    info.update(dl_artista=artista, dl_nome=nome, dl_arquivo=base, dl_pasta=J.slug(base))
+    return info
+
+
+def _motivo_repetida(info: dict, jogo, destino: Path, conhecidos: dict) -> Optional[str]:
+    """Por que não baixar esta música (já está no jogo, esperando o preparo...), ou None."""
+    pasta = info.get("dl_pasta") or ""
+    if jogo:
+        vid = info.get("id") if "youtube" in (info.get("extractor") or info.get("extractor_key") or "").lower() else None
+        candidatas = {pasta} | conhecidos.get(vid, set())
+        if candidatas & J.no_jogo(jogo):
+            return "Já está no jogo."
+        if candidatas & {J.slug(p.stem) for p in J.pendentes(jogo)}:
+            return "Já foi baixada e está esperando o preparo."
+        if pasta in J.pastas_feitas(jogo):
+            return "Já existe uma música com esse nome no jogo."
+    if (destino / f"{info.get('dl_arquivo')}.mp3").exists():
+        return "Já estava baixada nesta pasta."
+    return None
+
+
 class _Nomear(PostProcessor):
     """Antes de baixar: decide artista, nome e nome do arquivo (o yt-dlp usa no outtmpl)."""
 
     def run(self, info):
-        artista, nome = artista_e_nome(info)
-        base = nome_do_arquivo(artista, nome)
-        if J.slug(base) == "musica" and info.get("id"):
-            # Título sem letras latinas (ex.: "Кино - Группа крови"): o preparo daria a pasta
-            # "musica" a todas. O id do vídeo deixa o nome único.
-            base = nome_do_arquivo(artista, f"{nome} [{info['id']}]")
-        info.update(dl_artista=artista, dl_nome=nome, dl_arquivo=base, dl_pasta=J.slug(base))
+        _nomear(info)
         # tags do MP3 limpas também
-        info["track"] = nome
-        if artista:
-            info["artist"] = artista
+        info["track"] = info["dl_nome"]
+        if info["dl_artista"]:
+            info["artist"] = info["dl_artista"]
         return [], info
 
 
@@ -188,19 +211,7 @@ def baixar(link: str, *, destino: Optional[Path] = None, jogo=AUTO, qualidade: s
     conhecidos = J.videos_conhecidos(jogo, registro)
 
     def motivo_repetida(info) -> Optional[str]:
-        pasta = info.get("dl_pasta") or ""
-        if jogo:
-            vid = info.get("id") if "youtube" in (info.get("extractor") or "").lower() else None
-            candidatas = {pasta} | conhecidos.get(vid, set())
-            if candidatas & J.no_jogo(jogo):
-                return "Já está no jogo."
-            if candidatas & {J.slug(p.stem) for p in J.pendentes(jogo)}:
-                return "Já foi baixada e está esperando o preparo."
-            if pasta in J.pastas_feitas(jogo):
-                return "Já existe uma música com esse nome no jogo."
-        if (destino / f"{info.get('dl_arquivo')}.mp3").exists():
-            return "Já estava baixada nesta pasta."
-        return None
+        return _motivo_repetida(info, jogo, destino, conhecidos)
 
     def filtro(info, *, incomplete=False):
         if incomplete:
@@ -293,6 +304,36 @@ def baixar(link: str, *, destino: Optional[Path] = None, jogo=AUTO, qualidade: s
             raise ErroDownload(traduzir_erro(logger.erros[-1]))
         raise ErroDownload("Nenhum áudio foi baixado. Confira se o link está certo.")
     return resultados
+
+
+def ver_link(link: str, *, playlist: bool = False, jogo=AUTO, registro: Optional[Path] = None,
+             _permitir_arquivo: bool = False) -> dict:
+    """Olha um link sem baixar: artista e nome como ficariam no jogo, se é playlist e se já está no jogo.
+    Serve para a lista da tela mostrar o que cada link é antes de baixar."""
+    link = (link or "").strip()
+    esquemas = ("http://", "https://") + (("file://",) if _permitir_arquivo else ())
+    if not link.startswith(esquemas):
+        raise ErroDownload("O link precisa começar com http:// ou https://")
+    if jogo is AUTO:
+        jogo = J.raiz()
+    logger = _Logger()
+    opcoes = {"quiet": True, "no_warnings": True, "noplaylist": not playlist, "skip_download": True,
+              "logger": logger, "enable_file_urls": _permitir_arquivo,
+              "js_runtimes": _runtimes_js()}
+    try:
+        with yt_dlp.YoutubeDL(opcoes) as ydl:
+            info = ydl.extract_info(link, download=False, process=False)
+    except yt_dlp.utils.DownloadError as e:
+        raise ErroDownload(traduzir_erro(str(e))) from None
+    if not info:
+        raise ErroDownload(traduzir_erro(logger.erros[-1]) if logger.erros else "Não achei nada nesse link.")
+    if info.get("_type") == "playlist":
+        return {"playlist": True, "artista": info.get("uploader") or "", "nome": info.get("title") or link,
+                "motivo": None}
+    _nomear(info)
+    conhecidos = J.videos_conhecidos(jogo, registro or REGISTRO)
+    return {"playlist": False, "artista": info["dl_artista"], "nome": info["dl_nome"], "pasta": info["dl_pasta"],
+            "motivo": _motivo_repetida(info, jogo, J.pasta_destino(jogo), conhecidos)}
 
 
 # ---------------------------------------------------------------- linha de comando

@@ -24,6 +24,10 @@ A porta 8765 é do jogo; o DOWNloader usa a 8790, então os dois ficam abertos a
 
 Baixa dois links de cada vez; os outros esperam a vez. **Playlist inteira** baixa todas as faixas quando o link é de uma playlist (sem marcar, baixa só o vídeo do link).
 
+### Montar lista
+
+Para ir juntando músicas antes de baixar, marque **Montar lista** (fica marcado para a próxima vez). Aí cada link colado na caixa entra numa lista logo abaixo, e a caixa fica livre para o próximo; nada baixa ainda. Em poucos segundos cada link mostra o nome que a música vai ter no jogo, e a que já está no jogo (ou esperando o preparo) ganha a marca "Já está no jogo" e fica de fora. O mesmo link colado duas vezes entra uma vez só, e o × tira um link da lista. **Baixar a lista** manda todas de uma vez, na ordem da lista, com a qualidade e as opções marcadas. A lista fica guardada no navegador: fechar a tela não perde nada. Desmarcando, volta o jeito de antes (colou, baixou).
+
 ### Nome da música
 
 O arquivo fica como `Artista - Nome.mp3`, e o artista e o nome entram no `musicas/nomes.json` do jogo, que é o que aparece no cartão da música.

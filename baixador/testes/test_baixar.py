@@ -184,3 +184,24 @@ def test_youtube_de_verdade(jogo_falso, dados):
     assert (rs[0].artista, rs[0].nome) == ("Steely Dan", "Do It Again")
     assert rs[0].arquivo.name == "Steely Dan - Do It Again.mp3"
     assert B.baixar("https://www.youtube.com/watch?v=yCgHTmv4YU8", jogo=jogo_falso)[0].situacao == "repetida"
+
+
+@tem_ffmpeg
+def test_ver_link_sem_baixar(jogo_falso, dados, tmp_path):
+    """A lista da tela: o nome que a música vai ter e se já está no jogo, sem baixar nada."""
+    origem = gerar_audio(tmp_path / "fonte" / "Banda Teste - Canção Teste (Official Audio).wav", 2)
+    v = B.ver_link(origem.as_uri(), jogo=jogo_falso, _permitir_arquivo=True)
+    assert (v["playlist"], v["artista"], v["nome"], v["pasta"], v["motivo"]) == (
+        False, "Banda Teste", "Canção Teste", "banda-teste-cancao-teste", None)
+    assert not list((jogo_falso / "MP3").glob("*.mp3"))  # nada baixado
+
+    (jogo_falso / "musicas" / "banda-teste-cancao-teste").mkdir()
+    (jogo_falso / "musicas" / "lista.json").write_text(json.dumps([{"pasta": "banda-teste-cancao-teste"}]))
+    assert B.ver_link(origem.as_uri(), jogo=jogo_falso, _permitir_arquivo=True)["motivo"] == "Já está no jogo."
+
+
+def test_ver_link_recusa_e_traduz_erro(tmp_path):
+    with pytest.raises(B.ErroDownload, match="http"):
+        B.ver_link("file:///etc/passwd", jogo=None)
+    with pytest.raises(B.ErroDownload):
+        B.ver_link((tmp_path / "nao-existe.wav").as_uri(), jogo=None, _permitir_arquivo=True)

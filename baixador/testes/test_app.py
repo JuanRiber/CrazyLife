@@ -120,3 +120,21 @@ def test_so_aceita_pedidos_deste_mac(jogo_falso, dados, monkeypatch):
         assert c.get("/", headers={"Host": f"localhost:{A.PORTA}"}).status_code == 200
     finally:
         A.app.testing = True
+
+
+def test_ver_link_para_a_lista(cliente, monkeypatch):
+    vistos = []
+
+    def falso(link, *, playlist):
+        vistos.append((link, playlist))
+        if "ruim" in link:
+            raise B.ErroDownload("Vídeo indisponível: foi removido ou o link está errado.")
+        return {"playlist": False, "artista": "Banda", "nome": "Música", "pasta": "banda-musica", "motivo": None}
+
+    monkeypatch.setattr(A, "ver_link", falso)
+    d = cliente.post("/api/ver", json={"link": " https://a.com/1 ", "playlist": True}).get_json()
+    assert (d["link"], d["artista"], d["nome"], d["motivo"]) == ("https://a.com/1", "Banda", "Música", None)
+    assert vistos == [("https://a.com/1", True)]
+    d = cliente.post("/api/ver", json={"link": "https://a.com/ruim"}).get_json()
+    assert "indisponível" in d["erro"]
+    assert cliente.post("/api/ver", json={"link": "oi"}).status_code == 400

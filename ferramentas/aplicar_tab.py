@@ -479,6 +479,48 @@ def baixo_noutra_faixa(pasta, fx, S, n_ms, comp, ok_m, estic, mudo=0.25, grave=0
     return out
 
 
+def compassos_que_valem(J, notas, achou, soa, acaso, S, n_ms, lens, cand_t, cand_s, pasta, fx):
+    """Em quais compassos a tablatura do baixo bate com o som (janela de 9 compassos). Serve ao baixo e, em
+    aplicar_tab_banda.py, à guitarra, à bateria e ao teclado, que usam o mesmo alinhamento. Devolve os compassos,
+    quantos entraram só pelo ritmo e quais entraram com o baixo em outra faixa do som."""
+    comp = np.array([n[3] for n in notas])
+    ok_m = np.zeros(n_ms, bool)
+    # Slap, pop e nota muito curta: a rede não ouve a altura escrita e o trecho era recusado mesmo com o ritmo
+    # todo batendo (verso de Slow Ride). Sem a altura, vale o ritmo conferido nos dois sentidos: as notas escritas
+    # acham ataque e os ataques fortes do som (fora o bumbo vazado) têm nota escrita. Tablatura rala em cima de
+    # um baixo cheio (improviso de How Many More Times) não passa no segundo, e ali continua o automático.
+    kick = np.array([n[0] for n in J["notas"][3] if n[1] == 0])
+    ft = [t for t, s_ in zip(cand_t, cand_s) if s_ >= max(0.5, float(np.median(cand_s))) and not (len(kick) and np.min(np.abs(kick - t)) <= 0.035)]
+    ft = np.array([t for i, t in enumerate(ft) if i == 0 or t - ft[i - 1] > 0.06])      # estalo e grave da mesma nota: um ataque só
+    enc_t = np.array([n[4] for n in notas])
+    explicado = np.array([len(enc_t) > 0 and np.min(np.abs(enc_t - t)) <= ECO for t in ft], bool)
+    # compasso esticado (a nossa gravação tem um trecho a mais ali, que a tablatura não tem): vale o automático
+    dm = np.diff(np.array(S[:n_ms + 1])) / np.array([x or 1.0 for x in lens][:n_ms])   # segundos por semibreve
+    # comparado com os compassos em volta: um trecho inteiro mais lento é da música, não é esticado
+    estic = np.zeros(n_ms, bool)
+    estic[:len(dm)] = ~np.array([dm[k] <= 1.6 * np.median(dm[max(0, k - 6):k + 7]) for k in range(len(dm))], bool)
+    # os ataques de dentro de um compasso esticado não contam contra os vizinhos (fim de Slow Ride: um compasso
+    # esticado derrubava a conferência do ritmo de seis compassos bons em volta)
+    c_ft = np.clip(np.searchsorted(np.array(S[:n_ms + 1]), ft, side="right") - 1, 0, n_ms - 1) if len(ft) else np.zeros(0, int)
+    fora_estic = ~estic[c_ft] if len(ft) else np.zeros(0, bool)
+    pelo_ritmo = 0
+    for m in range(n_ms):
+        j = (comp >= m - 4) & (comp <= m + 4)
+        if j.sum() < 4 or achou[j].mean() < BOM:
+            continue
+        ok_m[m] = soa[j].mean() >= max(1.3 * acaso, 0.2)
+        if not ok_m[m] and achou[j].mean() >= RITMO:
+            w = (ft >= S[max(0, m - 4)]) & (ft < S[min(n_ms, m + 5)]) & fora_estic
+            # menos de 4 ataques fortes no trecho (baixo corrido e sem acento, fim de Slow Ride): não há o que
+            # conferir no segundo sentido, e valem as notas escritas que acharam ataque
+            ok_m[m] = w.sum() < 4 or explicado[w].mean() >= RITMO
+            pelo_ritmo += int(ok_m[m])
+    ok_m &= ~estic
+    noutra = baixo_noutra_faixa(pasta, fx, S, n_ms, comp, ok_m, estic)
+    ok_m |= noutra
+    return ok_m, pelo_ritmo, noutra
+
+
 def regular(notas, achou, folga=FOLGA, janela=1.0):
     """Tira o ritmo irregular do encaixe. O ataque achado no som fica até 50 ms (110 na segunda chance) do
     momento escrito, para um lado ou para o outro: em Slow Ride, 25% dos intervalos entre notas vizinhas saíam
@@ -561,40 +603,7 @@ def main():
 
     # trechos em que a tablatura bate com o som: janela de 9 compassos
     comp = np.array([n[3] for n in notas])
-    ok_m = np.zeros(n_ms, bool)
-    # Slap, pop e nota muito curta: a rede não ouve a altura escrita e o trecho era recusado mesmo com o ritmo
-    # todo batendo (verso de Slow Ride). Sem a altura, vale o ritmo conferido nos dois sentidos: as notas escritas
-    # acham ataque e os ataques fortes do som (fora o bumbo vazado) têm nota escrita. Tablatura rala em cima de
-    # um baixo cheio (improviso de How Many More Times) não passa no segundo, e ali continua o automático.
-    kick = np.array([n[0] for n in J["notas"][3] if n[1] == 0])
-    ft = [t for t, s_ in zip(cand_t, cand_s) if s_ >= max(0.5, float(np.median(cand_s))) and not (len(kick) and np.min(np.abs(kick - t)) <= 0.035)]
-    ft = np.array([t for i, t in enumerate(ft) if i == 0 or t - ft[i - 1] > 0.06])      # estalo e grave da mesma nota: um ataque só
-    enc_t = np.array([n[4] for n in notas])
-    explicado = np.array([len(enc_t) > 0 and np.min(np.abs(enc_t - t)) <= ECO for t in ft], bool)
-    # compasso esticado (a nossa gravação tem um trecho a mais ali, que a tablatura não tem): vale o automático
-    dm = np.diff(np.array(S[:n_ms + 1])) / np.array([m["len"] or 1.0 for m in tab["tracks"][faixa]["measures"]][:n_ms])   # segundos por semibreve
-    # comparado com os compassos em volta: um trecho inteiro mais lento é da música, não é esticado
-    estic = np.zeros(n_ms, bool)
-    estic[:len(dm)] = ~np.array([dm[k] <= 1.6 * np.median(dm[max(0, k - 6):k + 7]) for k in range(len(dm))], bool)
-    # os ataques de dentro de um compasso esticado não contam contra os vizinhos (fim de Slow Ride: um compasso
-    # esticado derrubava a conferência do ritmo de seis compassos bons em volta)
-    c_ft = np.clip(np.searchsorted(np.array(S[:n_ms + 1]), ft, side="right") - 1, 0, n_ms - 1) if len(ft) else np.zeros(0, int)
-    fora_estic = ~estic[c_ft] if len(ft) else np.zeros(0, bool)
-    pelo_ritmo = 0
-    for m in range(n_ms):
-        j = (comp >= m - 4) & (comp <= m + 4)
-        if j.sum() < 4 or achou[j].mean() < BOM:
-            continue
-        ok_m[m] = soa[j].mean() >= max(1.3 * acaso, 0.2)
-        if not ok_m[m] and achou[j].mean() >= RITMO:
-            w = (ft >= S[max(0, m - 4)]) & (ft < S[min(n_ms, m + 5)]) & fora_estic
-            # menos de 4 ataques fortes no trecho (baixo corrido e sem acento, fim de Slow Ride): não há o que
-            # conferir no segundo sentido, e valem as notas escritas que acharam ataque
-            ok_m[m] = w.sum() < 4 or explicado[w].mean() >= RITMO
-            pelo_ritmo += int(ok_m[m])
-    ok_m &= ~estic
-    noutra = baixo_noutra_faixa(pasta, fx, S, n_ms, comp, ok_m, estic)
-    ok_m |= noutra
+    ok_m, pelo_ritmo, noutra = compassos_que_valem(J, notas, achou, soa, acaso, S, n_ms, [m["len"] for m in tab["tracks"][faixa]["measures"]], cand_t, cand_s, pasta, fx)
     usa = ok_m[comp]
     ini = {m: s for m, s in enumerate(S)}
     auto = J["notas"][1]
@@ -603,6 +612,7 @@ def main():
     perto = lambda a, b: np.array([len(b) > 0 and np.min(np.abs(b - x)) <= SNAP for x in a], bool)
     faltava = ~perto(tt[usa], at)
     sobrava = ~perto(at, tt)
+    kick = np.array([n[0] for n in J["notas"][3] if n[1] == 0])
     # compasso em que a tablatura não tem nota (nem nos vizinhos): se o som tem baixo ali, vale o automático
     tem = np.bincount(comp, minlength=n_ms)
     cheio = np.array([tem[max(0, m - 1):m + 2].sum() > 0 for m in range(n_ms)])

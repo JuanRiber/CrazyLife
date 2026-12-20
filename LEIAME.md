@@ -304,6 +304,8 @@ No teclado (ou na voz, quando a música não tem teclado), cada nota vai para o 
 
 Quando existe uma tablatura com ritmo da música (Songsterr), o baixo pode vir dela: a tablatura diz quais notas existem e cada uma é levada ao ataque mais próximo no som. Entram as notas que o detector não ouve (galope, baixo distorcido) e saem as que eram bumbo vazado na faixa do baixo. Os dados da tablatura ficam em `partituras/<pasta-da-musica>/songsterr.json` (lidos no navegador) e as repetições em `partituras/repeticoes.json`.
 
+Para ler uma tablatura nova: abra a página dela no navegador do Playwright e guarde o que a própria página carrega (o `meta.current` do estado da página, as faixas `0.json`, `1.json`... e a lista de pontos de sincronia, que chega comprimida em zstd). `ferramentas/ler_songsterr.py <cru.json> <saida.json> [--vp <pontos.json>]` converte isso no formato do `songsterr.json`, já com as repetições e o suingue em `flags`. A conversão foi conferida contra a tablatura guardada de Easy Lover e saiu idêntica. Nota abafada sem casa escrita (o "x") fica com altura `null` e não vira nota no baixo.
+
 ```
 .venv/bin/python ferramentas/aplicar_tab.py <pasta-da-musica> --medir
 .venv/bin/python ferramentas/aplicar_tab.py <pasta-da-musica>

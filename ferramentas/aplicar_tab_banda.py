@@ -114,15 +114,10 @@ def main():
     soa = pc[f, cln]
     acaso = float(np.mean([pc[np.clip(f + int(k * P.FPS_BP), 0, len(pc) - 1), cln].mean() for k in (-7, -5, -3, 3, 5, 7)]))
     comp = np.array([n[3] for n in notas])
-    ok_m = np.zeros(n_ms, bool)
-    for m in range(n_ms):
-        j = (comp >= m - 4) & (comp <= m + 4)
-        ok_m[m] = j.sum() >= 4 and achou[j].mean() >= A.BOM and soa[j].mean() >= max(1.3 * acaso, 0.2)
     _, S0 = A.notas_tab(tab, fb, pts)                       # começo de cada compasso, no tempo da tablatura
     Sal = [s + desloca(s) for s in S0]                      # no tempo do nosso arquivo
-    dm = np.diff(np.array(Sal[:n_ms + 1])) / np.array([m["len"] or 1.0 for m in ms_b])   # compasso esticado (em segundos por semibreve): trecho a mais na nossa gravação
-    # comparado com os compassos em volta: um trecho inteiro mais lento é da música, não é esticado
-    ok_m[:len(dm)] &= np.array([dm[k] <= 1.6 * np.median(dm[max(0, k - 6):k + 7]) for k in range(len(dm))], bool)
+    # os mesmos compassos que valem para o baixo em aplicar_tab.py (altura, ritmo, baixo em outra faixa, esticado)
+    ok_m, _, _ = A.compassos_que_valem(J, notas, achou, soa, acaso, Sal, n_ms, [m["len"] for m in ms_b], cand_t, cand_s, pasta, fx)
 
     seg = T.seg_semibreve(Sal, [m["len"] for m in ms_b])      # segundos por semibreve, compasso a compasso
 
@@ -175,6 +170,8 @@ def main():
         cand = sorted(list(zip(tf, sf)) + [(n[0], max(0.5, min(1.5, n[3]))) for n in auto])
         ct, cs = np.array([c[0] for c in cand]), np.array([c[1] for c in cand])
         ach = A.encaixar(ng, ct, cs)
+        mudou_r, dp0, dp1 = A.regular(ng, ach)      # ritmo regular, como no baixo: cada nota a até FOLGA do escrito
+        print(f"  guitarra, ritmo: {mudou_r} notas trazidas para até {A.FOLGA * 1000:.0f} ms do escrito; intervalo entre vizinhas (tocado - escrito) de {dp0:.0f} para {dp1:.0f} ms de desvio-padrão")
         cg = np.array([n[3] for n in ng])
         ok_g = np.zeros(n_ms, bool)
         for m in range(n_ms):
@@ -254,6 +251,15 @@ def main():
                 G["gtr"] = auto
             J["notas"][0] = limpa
             feito["guitarra"] = tab.get("fonte", "")
+            # onde a guitarra veio mesmo da tablatura, em segundos (serve de gabarito a ferramentas/guitarra_modelo.py)
+            tr = []
+            for m in range(n_ms):
+                if ok_g[m] and cheio[m]:
+                    if tr and abs(tr[-1][1] - Sal[m]) < 1e-6:
+                        tr[-1][1] = Sal[m + 1]
+                    else:
+                        tr.append([Sal[m], Sal[m + 1]])
+            feito["guitarra_trechos"] = [[round(max(0.0, x), 2), round(y, 2)] for x, y in tr if y > 0]
             print(f"    gravado: guitarra {len(auto)} -> {len(limpa)} notas ({len(novas) - extras} da tablatura, {extras} ataques fortes a mais, "
                   f"{len(velhas)} do automático), acordes {sum(1 for n in limpa if n[4] >= 0)}, longas {sum(1 for n in limpa if n[5] > 0)}, com efeito {sum(1 for n in limpa if len(n) > 6 and n[6])}")
         elif so != "acordes3" and not medir:

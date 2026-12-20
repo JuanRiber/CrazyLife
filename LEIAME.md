@@ -329,6 +329,18 @@ Na bateria dessas cinco, a pista continua sendo a peça; muda o nível de cada b
 
 Ficaram com o baixo automático (nenhuma tablatura bateu): Aerosmith, The Ides of March, Jorge & Mateus e Lana Del Rey. Promises, Promises usa o chart feito à mão. O estado anterior a estas mudanças está em `notas.antes-grade.json` em cada pasta.
 
+## Histórico (git)
+
+Desde 20/12/2026 a pasta é um repositório git, só neste computador (não vai para a internet). Ele guarda o jogo, as ferramentas, o DOWNloader, as notas (`notas.json`, `lista.json`, `nomes.json`) e as tablaturas. **Não guarda o som** (os MP3 e as faixas separadas), nem os programas instalados (`.venv*`) e a pasta `vendor`: a lista está no `.gitignore`. Para o som, mantenha uma cópia à parte.
+
+- Gravar o estado de agora: `git add -A` e depois `git commit -m "o que mudou"`.
+- Ver o que mudou desde a última gravação: `git status` e `git diff`.
+- Ver as gravações: `git log --oneline`.
+- Voltar um arquivo ao que estava na última gravação: `git restore <arquivo>`.
+- Ver um arquivo como era numa gravação antiga: `git show <gravação>:<arquivo>`.
+
+As cópias `index.antes-*.html` e `notas.antes-*.json` continuam na pasta e também estão no histórico. As ferramentas ainda criam as `notas.antes-*.json`.
+
 ## Pastas
 
 - `index.html`: o jogo

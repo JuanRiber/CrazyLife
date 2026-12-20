@@ -24,6 +24,11 @@ import tempfile
 import unicodedata
 from pathlib import Path
 
+# Confere o notas.json de cada música quando o programa termina e avisa se algo se perdeu (ferramentas/conferir_notas.py).
+# Vale para o preparo e para toda ferramenta que usa este arquivo.
+sys.path.append(str(Path(__file__).resolve().parent / "ferramentas"))
+import conferir_notas  # noqa: E402,F401
+
 import numpy as np
 import librosa
 

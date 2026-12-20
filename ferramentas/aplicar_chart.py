@@ -7,6 +7,7 @@ O automático original fica guardado em notas.auto.json.
 
 Uso:  .venv/bin/python ferramentas/aplicar_chart.py musicas/<pasta> partituras/<nome>/chart.json
 """
+import conferir_notas  # noqa: F401 — confere o notas.json quando a ferramenta termina (veja conferir_notas.py)
 import json
 import shutil
 import sys

@@ -5,6 +5,7 @@ Uso:  .venv/bin/python ferramentas/alinhar_bateria.py              (todas as mú
 A bateria anterior fica guardada em notas.antes-alinhar.json. Rodar de novo na mesma música não muda nada:
 as notas já estão no ataque, e a busca só olha 50 ms para trás.
 """
+import conferir_notas  # noqa: F401 — confere o notas.json quando a ferramenta termina (veja conferir_notas.py)
 import json
 import shutil
 import sys

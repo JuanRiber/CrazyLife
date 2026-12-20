@@ -19,6 +19,7 @@ das outras. As notas da guitarra não mudam. Rode de novo se a guitarra for refe
 
 Uso:  .venv/bin/python ferramentas/emprestar_banda.py <pasta-da-musica> [--medir] [--outros other.wav [--vozes vocals.wav]]
 """
+import conferir_notas  # noqa: F401 — confere o notas.json quando a ferramenta termina (veja conferir_notas.py)
 import bisect
 import json
 import sys

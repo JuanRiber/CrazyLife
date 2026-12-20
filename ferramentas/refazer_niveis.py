@@ -1,6 +1,7 @@
 """Refaz só o nível (fácil/médio/difícil) de cada nota de uma música, com a regra atual de preparar.niveis.
 Uso: python ferramentas/refazer_niveis.py <pasta> [--medir]. Só mexe no instrumento que tem suingue ou que soa
 sempre fora da batida (nos outros a regra dá o mesmo de antes). Guarda o arquivo anterior em notas.antes-niveis.json."""
+import conferir_notas  # noqa: F401 — confere o notas.json quando a ferramenta termina (veja conferir_notas.py)
 import json, shutil, sys
 from pathlib import Path
 import numpy as np

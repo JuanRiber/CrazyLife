@@ -3,6 +3,7 @@
 Uso:  .venv/bin/python ferramentas/refazer_baixo.py <pasta-da-musica> [...]
 O baixo anterior fica guardada em notas.antes-baixo.json.
 """
+import conferir_notas  # noqa: F401 — confere o notas.json quando a ferramenta termina (veja conferir_notas.py)
 import json
 import shutil
 import sys

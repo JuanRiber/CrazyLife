@@ -11,6 +11,7 @@ e emprestar_banda.py. Em música fora do estilo clássico, não faz nada.
 
 Uso à mão: .venv/bin/python ferramentas/depois_classico.py <pasta-da-musica> [<pasta> ...]
 """
+import conferir_notas  # noqa: F401 — confere o notas.json quando a ferramenta termina (veja conferir_notas.py)
 import json
 import subprocess
 import sys

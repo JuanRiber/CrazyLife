@@ -13,6 +13,7 @@ sintetizador quando ele tocava no lugar do teclado (fontes.teclado "other"). Dep
 a voz no lugar do teclado (aplicar_tab_banda.py, pistas_som.py) não mexem mais na voz dessa música.
 Sintetizador só entra se a faixa "other" do Demucs não estiver tocando no lugar da guitarra.
 """
+import conferir_notas  # noqa: F401 — confere o notas.json quando a ferramenta termina (veja conferir_notas.py)
 import json
 import shutil
 import subprocess

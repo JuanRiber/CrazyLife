@@ -18,6 +18,7 @@ Uso:  .venv/bin/python ferramentas/pistas_som.py <pasta-da-musica> [...] [--medi
 (--so teclado também refaz a voz, nas músicas sem teclado em que o lugar do teclado toca a voz)
 O estado anterior fica em notas.antes-pistas-tab.json.
 """
+import conferir_notas  # noqa: F401 — confere o notas.json quando a ferramenta termina (veja conferir_notas.py)
 import bisect
 import json
 import shutil

@@ -15,6 +15,7 @@ Uso:  .venv/bin/python ferramentas/aplicar_tab.py <pasta-da-musica> [--faixa N] 
   --medir     só mostra as medidas; não grava nada
 O baixo anterior fica guardado em notas.antes-tab.json.
 """
+import conferir_notas  # noqa: F401 — confere o notas.json quando a ferramenta termina (veja conferir_notas.py)
 import bisect
 import json
 import shutil

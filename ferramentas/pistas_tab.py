@@ -18,6 +18,7 @@ grade dela (semínima, colcheia, tercina, semicolcheia) tem pelo menos o espaço
 notas. A 120 bpm: tempo no Fácil, contratempo no Médio, semicolcheia no Difícil. Numa balada a 61 bpm a
 colcheia já cabe no Fácil; a 164 bpm o Fácil fica só com os tempos.
 """
+import conferir_notas  # noqa: F401 — confere o notas.json quando a ferramenta termina (veja conferir_notas.py)
 from itertools import combinations
 
 import numpy as np

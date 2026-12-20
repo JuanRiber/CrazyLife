@@ -10,6 +10,7 @@ Onde a tablatura não bate com a gravação, fica o automático.
 Uso:  .venv/bin/python ferramentas/aplicar_tab_banda.py <pasta-da-musica> [--medir] [--so guitarra|teclado|bateria]
 As notas automáticas ficam guardadas em notas.auto-tab.json.
 """
+import conferir_notas  # noqa: F401 — confere o notas.json quando a ferramenta termina (veja conferir_notas.py)
 import bisect
 import json
 import sys

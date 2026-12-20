@@ -10,6 +10,7 @@ O que muda (o jogo lê a marca "estilo": "classico" do notas.json):
 Uso: .venv/bin/python ferramentas/estilo_classico.py <pasta> [<pasta> ...] [--medir] [--tirar]
      --tirar devolve a música ao estilo normal (o campo l3 fica, mas o jogo deixa de usá-lo).
 """
+import conferir_notas  # noqa: F401 — confere o notas.json quando a ferramenta termina (veja conferir_notas.py)
 import bisect
 import json
 import shutil

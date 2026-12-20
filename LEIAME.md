@@ -329,6 +329,24 @@ Na bateria dessas cinco, a pista continua sendo a peça; muda o nível de cada b
 
 Ficaram com o baixo automático (nenhuma tablatura bateu): Aerosmith, The Ides of March, Jorge & Mateus e Lana Del Rey. Promises, Promises usa o chart feito à mão. O estado anterior a estas mudanças está em `notas.antes-grade.json` em cada pasta.
 
+## Conferência do notas.json
+
+Toda ferramenta que grava o `notas.json` (as de `ferramentas/` e o `preparar.py`) confere sozinha, quando termina, o arquivo de cada música mexida contra o que ele era quando a ferramenta começou, e mostra o que mudou: os campos de cima do arquivo, quantas notas cada instrumento tem e, campo a campo, quantas notas têm cada coisa (2ª pista do acorde, cauda, efeitos, pista em 4, pista em 3, 3ª pista do acorde). Quem faz é `ferramentas/conferir_notas.py`; a ferramenta só tem a linha `import conferir_notas`. Ela não muda arquivo nenhum.
+
+O que aparece como **ATENÇÃO**: um campo de cima que sumiu (`estilo`, `tablatura`, `emprestadas`), um instrumento que ficou sem notas ou perdeu mais de 30% delas, e um campo das notas que 10 notas ou mais tinham e menos da metade passou a ter. O resto é informação, porque toda ferramenta muda alguma coisa de propósito. Se a ATENÇÃO não era para acontecer: `git restore musicas/<pasta>/notas.json` volta o arquivo à última gravação.
+
+À mão, contra a última gravação do git ou contra uma cópia (sai com código 1 se houver ATENÇÃO):
+
+```
+.venv/bin/python ferramentas/conferir_notas.py
+.venv/bin/python ferramentas/conferir_notas.py <pasta-da-musica>
+.venv/bin/python ferramentas/conferir_notas.py <pasta-da-musica> --com notas.antes-tab.json
+```
+
+Ferramenta nova que grave o `notas.json` precisa da mesma linha, `import conferir_notas`, no começo. Quando uma ferramenta chama outra, só a de fora mostra o relatório, com o total.
+
+**O que ela já achou (20/12/2026).** No primeiro teste, o `ferramentas/sustentar.py` apagou de Slow Ride os efeitos, a pista em 4, a pista em 3 e os acordes de 3 de guitarra, baixo e teclado: ele cortava cada nota nos 6 primeiros campos (era de antes de esses campos existirem) e, sem nome de pasta, faria isso em todas as músicas. O arquivo voltou pelo git, e a ferramenta agora só troca a cauda, não mexe em teclado e bateria e pula o instrumento que veio da tablatura. Testes: `baixador/testes/test_conferir_notas.py`.
+
 ## Histórico (git)
 
 Desde 20/12/2026 a pasta é um repositório git, só neste computador (não vai para a internet). Ele guarda o jogo, as ferramentas, o DOWNloader, as notas (`notas.json`, `lista.json`, `nomes.json`) e as tablaturas. **Não guarda o som** (os MP3 e as faixas separadas), nem os programas instalados (`.venv*`) e a pasta `vendor`: a lista está no `.gitignore`. Para o som, mantenha uma cópia à parte.

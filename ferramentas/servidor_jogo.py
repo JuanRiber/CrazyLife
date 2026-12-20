@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import functools
 import json
+import re
 import os
 import signal
 import subprocess
@@ -324,6 +325,91 @@ def apagar_recordes(jogo: Path) -> None:
         gravar_tudo(jogo, {"recordes": {}, "pessoas": {"nomes": tudo["pessoas"]["nomes"], "recordes": {}}})
 
 
+# ---------------------------------------------------------------- correções das notas
+# No treino, a pessoa marca "esta nota não existe" e "faltou nota aqui". O jogo manda a lista de um instrumento de
+# uma música (POST /correcoes) e ela fica em correcoes.json, na pasta do jogo. O notas.json não é tocado: o jogo
+# aplica as correções ao carregar a música. Apagar o arquivo (ou uma música dele) desfaz tudo.
+
+CORRECOES = "correcoes.json"
+CORR_INSTRUMENTOS = ("gtr", "bass", "keys", "drums", "voz", "synth")
+CORR_MAXIMO = 500               # marcações por instrumento de uma música
+_PASTA_OK = re.compile(r"^[a-z0-9][a-z0-9-]{0,150}$")
+_trava_correcoes = threading.Lock()
+
+
+def limpar_correcoes_lista(lista) -> list:
+    """Só o que o jogo grava: {"t": segundos, "tipo": "tira" ou "poe", "lane": pista, "n": nível}."""
+    saida, vistos = [], set()
+    if not isinstance(lista, list):
+        return saida
+    for c in lista[:CORR_MAXIMO * 2]:
+        if not isinstance(c, dict) or c.get("tipo") not in ("tira", "poe"):
+            continue
+        t, lane, n = c.get("t"), c.get("lane", 0), c.get("n", 0)
+        if isinstance(t, bool) or not isinstance(t, (int, float)) or not (0 <= t <= 7200):
+            continue
+        if isinstance(lane, bool) or not isinstance(lane, int) or not (0 <= lane <= 4):
+            continue
+        if isinstance(n, bool) or not isinstance(n, int) or not (0 <= n <= 3):
+            continue
+        chave = (c["tipo"], round(t, 2), lane if c["tipo"] == "poe" else 0)
+        if chave in vistos:
+            continue
+        vistos.add(chave)
+        saida.append({"t": round(float(t), 3), "tipo": c["tipo"], "lane": lane, "n": n})
+    return sorted(saida, key=lambda c: c["t"])[:CORR_MAXIMO]
+
+
+def ler_correcoes(jogo: Path) -> dict:
+    try:
+        d = json.loads((jogo / CORRECOES).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    ms = d.get("musicas") if isinstance(d, dict) else None
+    saida = {}
+    if isinstance(ms, dict):
+        for pasta, por_ins in ms.items():
+            if not (isinstance(pasta, str) and _PASTA_OK.match(pasta) and isinstance(por_ins, dict)):
+                continue
+            limpo = {i: limpar_correcoes_lista(por_ins.get(i)) for i in CORR_INSTRUMENTOS}
+            limpo = {i: v for i, v in limpo.items() if v}
+            if limpo:
+                saida[pasta] = limpo
+    return saida
+
+
+def guardar_correcoes(jogo: Path, corpo) -> dict:
+    """Troca a lista de um instrumento de uma música pela que veio (lista vazia apaga). Devolve tudo."""
+    if not isinstance(corpo, dict):
+        raise ValueError("corpo")
+    pasta, ins = corpo.get("pasta"), corpo.get("ins")
+    if not (isinstance(pasta, str) and _PASTA_OK.match(pasta)) or ins not in CORR_INSTRUMENTOS:
+        raise ValueError("pasta ou instrumento")
+    lista = limpar_correcoes_lista(corpo.get("lista"))
+    with _trava_correcoes:
+        tudo = ler_correcoes(jogo)
+        m = tudo.setdefault(pasta, {})
+        if lista:
+            m[ins] = lista
+        else:
+            m.pop(ins, None)
+        if not m:
+            tudo.pop(pasta, None)
+        texto = json.dumps({"versao": 1, "musicas": tudo}, ensure_ascii=False, indent=1, sort_keys=True) + "\n"
+        fd, tmp = tempfile.mkstemp(dir=str(jogo), prefix=".correcoes-", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(texto)
+            os.replace(tmp, jogo / CORRECOES)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+    return tudo
+
+
 # ---------------------------------------------------------------- servidor
 
 class Pedido(SimpleHTTPRequestHandler):
@@ -334,7 +420,7 @@ class Pedido(SimpleHTTPRequestHandler):
 
     def end_headers(self):
         # o arquivo dos recordes muda a cada show: o navegador não pode guardar uma cópia velha
-        if self.path.split("?")[0] == "/" + RECORDES:
+        if self.path.split("?")[0] in ("/" + RECORDES, "/" + CORRECOES):
             self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
@@ -371,9 +457,32 @@ class Pedido(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(corpo)
 
+    def _correcoes(self):
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if n < 0 or n > 200_000:
+            self.send_error(413)
+            return
+        try:
+            tudo = guardar_correcoes(Path(self.directory), json.loads(self.rfile.read(n) or b"{}"))
+        except ValueError:
+            self.send_error(400)
+            return
+        except OSError:
+            self.send_error(500)
+            return
+        corpo = json.dumps({"versao": 1, "musicas": tudo}, ensure_ascii=False).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(corpo)))
+        self.end_headers()
+        self.wfile.write(corpo)
+
     def do_POST(self):
         caminho = self.path.split("?")[0]
-        if caminho not in ("/show", "/recordes"):
+        if caminho not in ("/show", "/recordes", "/correcoes"):
             self.send_error(404)
             return
         # só a própria página do jogo manda: outra página aberta no navegador não mexe no preparo nem nos recordes
@@ -384,6 +493,9 @@ class Pedido(SimpleHTTPRequestHandler):
             return
         if caminho == "/recordes":
             self._recordes()
+            return
+        if caminho == "/correcoes":
+            self._correcoes()
             return
         try:
             n = min(int(self.headers.get("Content-Length") or 0), 16)

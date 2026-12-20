@@ -1383,7 +1383,7 @@ function trechosHtml(p){if(!p.notes.length||!C)return'';const{B,pior}=trechos(p.
  return`<svg class="gr" viewBox="0 0 100 36" preserveAspectRatio="none" role="img" aria-label="Acerto ao longo da música">${B.map((x,k)=>{if(!x.tot)return`<rect x="${(k*w+.4).toFixed(2)}" y="34" width="${(w-.8).toFixed(2)}" height="2" fill="#3b3e45"/>`;
    const r=x.hit/x.tot,h=4+r*32;return`<rect x="${(k*w+.4).toFixed(2)}" y="${(36-h).toFixed(1)}" width="${(w-.8).toFixed(2)}" height="${h.toFixed(1)}" rx=".6" fill="${r>=.9?'#46e08a':r>=.6?'#ffc94d':'#ff6b6b'}"${x===pior?' stroke="#fff" stroke-width=".7"':''}/>`}).join('')}</svg>
   <p class="grl">${pior?`Onde mais errou: de ${mmss(pior.a)} a ${mmss(pior.b)} (${pct(pior.hit/pior.tot)} de acerto)`:'Acerto ao longo da música: nenhum trecho ruim'}</p>`}
-window.QETEST={jogadores:()=>players,mic:MIC,tomDe,cantoEm,musica:()=>C,custo:n=>{const t=performance.now();for(let i=0;i<n;i++)draw();g.getImageData(0,0,1,1);return(performance.now()-t)/n},
+window.QETEST={jogadores:()=>players,corr:()=>CORR,treinoIni,mic:MIC,tomDe,cantoEm,musica:()=>C,custo:n=>{const t=performance.now();for(let i=0;i<n;i++)draw();g.getImageData(0,0,1,1);return(performance.now()-t)/n},
  // partes do desenho, em ms por quadro (para achar o que pesa): palco, cada pista, base em cache das pistas, e o quadro inteiro
  partes:n=>{const fl=()=>g.getImageData(0,0,1,1),med=f=>{fl();const t=performance.now();for(let i=0;i<n;i++)f();fl();return +((performance.now()-t)/n).toFixed(2)};
   const pt=performance.now(),now=songDraw(pt),hum=players.filter(p=>p.joined);
@@ -1695,6 +1695,7 @@ async function startShow(tc){previaStop();if(tc)TR=null;RATE=TR?TR.rate:1;SEEK=T
  TF=[newTF(),newTF()];
  if(tc&&tc.tut==='poder')TF[TUT.p.team].q.push({id:P_HELP[TUT.p.i].find(id=>HELPS[id].t>=10),atk:0});   // o passo do poder já começa com um na fila
  LEND=!tc&&C.prepared&&C.lend&&!players.some(q=>q.joined&&q.i===2)?C.lend.trechos:[];lendG={z:null,v:.85};
+ corrAplica();
  for(const p of players){Object.assign(p,{score:0,base:0,acc:0,streak:0,max:0,mult:1,meter:60,hits:0,perf:0,miss:0,over:0,ptr:0,on:true,fx:[],pop:null,held:[0,0,0,0,0],holds:[],shield:0,salvou:0,aviso:null,avisoT:-99,pw:null,pwUsed:0,nh:0,na:0,abaf:0,tn:0,ts:0,tk:[],rec:null,botNext:12,botInc:null});
   p.notes=tc?(p===TUT.p?tc.notes.map(n=>({...n,done:0,hit:0})):[]):p.joined&&!semTecl(p)?fold4(chartFor(p.i,DIFF[p.diff].tier,nlOf(p)),nlOf(p)):[];if(LEND.length&&p.i===0&&p.joined)p.notes=[...p.notes,...lendNotes(p)].sort((a,b)=>a.t-b.t);p.solos=soloSetup(p);p.soloMsg=null;p.canta=!!(p.joined&&!p.bot&&p.i===4&&p.micOn&&!tc&&(MIC.an||MIC.fake));p.pre=new Float64Array(p.notes.length+1);p.maxS=maxScore(p.notes);p.accMax=accScore(p.notes,p.pre);if(p.bot&&p.joined)for(const n of p.notes)n.bh=Math.random()<BOTA[p.bot];   // quais notas o rival vai acertar
   if(TR)for(const n of p.notes)if(n.t<TR.a)n.done=n.hit=1;   // treino: o que vem antes do trecho não conta nem aparece
@@ -1747,7 +1748,7 @@ function press(p,l,et){
   p.over++;noise(ac.currentTime,.07,'lowpass',420,.35,master);
   if(p.shield){p.shield--;p.pop={t:'Perdoado',c:'#fff6d8',b:pt};return}
   p.streak=0;p.mult=1;{const m0=p.meter;p.meter=Math.max(0,m0-2);perigo(p,m0)}setOn(p,false);
-  p.pop={t:'Fora',c:'#ff8f8f',b:pt};
+  p.pop={t:'Fora',c:'#ff8f8f',b:pt};p.fora={t:now,lane:ln};
  }
 }
 // dv: quanto o toque veio antes (negativo) ou depois (positivo) da nota, em segundos; sem dv quando a nota tocou sozinha (ligada).
@@ -2369,6 +2370,41 @@ window.QETEST.estado=()=>({state,treino:TR,previa:prevK<0?null:{k:prevK,tocando:
 // A velocidade menor vem de tocar as faixas mais devagar, então o som fica mais grave. Entra pela pausa ("Treinar este trecho", os 12 s antes
 // da pausa e os 4 s depois) ou pela tela final ("Treinar onde mais errou").
 function treinoTrecho(a,b,len){a=Math.max(0,a);b=Math.min(len,Math.max(b,a+8));if(b-a<8)a=Math.max(0,b-8);return{a,b}}
+// ---------- corrigir notas no treino ----------
+// No treino (pelo teclado), quem toca pode marcar onde as notas da música estão erradas:
+//  Backspace: "esta nota não existe" — tira a nota que acabou de passar (até 0,7 s atrás; senão a que está chegando, até 0,15 s).
+//  Enter: "faltou nota aqui" — logo depois de um toque que deu "Fora" (até 1,5 s), põe uma nota na hora e na pista daquele toque.
+// As marcações ficam em CORR (por música e instrumento), no navegador e em correcoes.json pelo servidor do jogo. O notas.json não muda:
+// corrAplica refaz C.notes a partir das notas originais (C.notes0) no começo de cada show. A pausa do treino desfaz a última.
+let CORR={};try{CORR=JSON.parse(localStorage.getItem('qe-correcoes'))||{}}catch{}
+const corrPasta=()=>C&&C.prepared&&songIdx>=PI0&&PREP[songIdx-PI0]?PREP[songIdx-PI0].m.pasta:null;
+const corrLista=(i,criar)=>{const pa=corrPasta();if(!pa)return null;if(!CORR[pa]){if(!criar)return null;CORR[pa]={}}const k=INST[i].id;if(!CORR[pa][k]){if(!criar)return null;CORR[pa][k]=[]}return CORR[pa][k]};
+function corrAplica(){if(!C||!C.prepared)return;if(!C.notes0)C.notes0=C.notes;
+ C.notes=C.notes0.map((src,i)=>{const L=corrLista(i,false);if(!L||!L.length||!src)return src;
+  const tira=L.filter(c=>c.tipo==='tira').map(c=>c.t),out=src.filter(n=>!tira.some(t=>Math.abs(n[0]-t)<.02));
+  for(const c of L)if(c.tipo==='poe'&&!out.some(n=>Math.abs(n[0]-c.t)<.02&&n[1]===c.lane))out.push([c.t,c.lane,c.n,.6,-1,0,0,Math.min(c.lane,3),Math.min(c.lane,2)]);
+  return out.sort((a,b)=>a[0]-b[0])})}
+function corrGrava(i){const pa=corrPasta();if(!pa)return;const L=(CORR[pa]&&CORR[pa][INST[i].id])||[];if(!L.length&&CORR[pa]){delete CORR[pa][INST[i].id];if(!Object.keys(CORR[pa]).length)delete CORR[pa]}
+ try{localStorage.setItem('qe-correcoes',JSON.stringify(CORR))}catch{}
+ if(RECARQ)fetch('/correcoes',{method:'POST',body:JSON.stringify({pasta:pa,ins:INST[i].id,lista:L})}).catch(()=>{})}
+function corrTira(p){if(!TR||!corrPasta())return;const now=songNow(),pt=performance.now();let alvo=null;
+ for(let k=p.notes.length-1;k>=0;k--){const n=p.notes[k];if(n.t>now+.15||n.lend||n.fora)continue;if(n.t<now-.7)break;if(n.t<=now||!alvo)alvo=n;if(n.t<=now)break}
+ if(!alvo){p.pop={t:'Nenhuma nota por perto',c:'#dcbcbc',b:pt};return}
+ const L=corrLista(p.i,true),posta=L.findIndex(c=>c.tipo==='poe'&&Math.abs(c.t-alvo.t)<.02);
+ if(posta>=0)L.splice(posta,1);else L.push({t:+alvo.t.toFixed(3),tipo:'tira',lane:0,n:0});   // nota que a própria pessoa tinha posto: só desfaz
+ for(const n of p.notes)if(Math.abs(n.t-alvo.t)<.02){n.done=n.hit=1;n.fora=1}
+ TR.corr=(TR.corr||[]).concat([[p.i,'tira',+alvo.t.toFixed(3)]]);corrGrava(p.i);p.pop={t:'Marcada: não existe',c:'#ffd76a',b:pt}}
+function corrPoe(p){if(!TR||!corrPasta())return;const now=songNow(),pt=performance.now(),f=p.fora;
+ if(!f||now-f.t>1.5){p.pop={t:'Toque onde falta a nota, depois Enter',c:'#dcbcbc',b:pt};return}
+ const L=corrLista(p.i,true);if(L.length>=500)return;const tirada=L.findIndex(c=>c.tipo==='tira'&&Math.abs(c.t-f.t)<.05);
+ if(tirada>=0)L.splice(tirada,1);else L.push({t:+f.t.toFixed(3),tipo:'poe',lane:f.lane,n:DIFF[p.diff].tier});
+ p.fora=null;TR.corr=(TR.corr||[]).concat([[p.i,'poe',+f.t.toFixed(3)]]);corrGrava(p.i);p.pop={t:'Marcada: faltou nota',c:'#ffd76a',b:pt}}
+// desfaz a última marcação feita nesta música e neste instrumento (a mais recente da lista)
+function corrDesfaz(i){const L=corrLista(i,false);if(!L||!L.length)return false;L.pop();corrGrava(i);return true}
+const corrQuantas=()=>{const pa=corrPasta(),m=pa&&CORR[pa];return m?Object.values(m).reduce((a,l)=>a+l.length,0):0};
+if(RECARQ)fetch('correcoes.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{const ms=d&&d.musicas;if(!ms)return;
+ for(const pa in ms)for(const k in ms[pa]){CORR[pa]=CORR[pa]||{};const meu=CORR[pa][k]||[];for(const c of ms[pa][k])if(!meu.some(x=>x.tipo===c.tipo&&Math.abs(x.t-c.t)<.02&&(c.tipo==='tira'||x.lane===c.lane)))meu.push(c);CORR[pa][k]=meu}
+ try{localStorage.setItem('qe-correcoes',JSON.stringify(CORR))}catch{}}).catch(()=>{});
 function treinoIni(a,b){const t=treinoTrecho(a,b,C.len);TR={a:t.a,b:t.b,rate:.75,last:null,n:0};treinoMsg();startShow()}
 // Lugar do aviso do tutorial e do treino: ao lado das pistas quando sobra espaço; senão logo abaixo da linha
 // de poderes ativos, que fica acima das pistas e era coberta pelo aviso. Só mexe na página quando o lugar muda.
@@ -2376,7 +2412,7 @@ let msgPos='';
 function posMsg(hum){const el=$('#tutmsg');if(el.hidden||!hum.length)return;const x=Math.min(...hum.map(p=>p.box.x)),top=hum[0].box.top,lado=x>=300;
  const k=lado+':'+Math.round(x)+':'+Math.round(top);if(k===msgPos)return;msgPos=k;el.classList.toggle('lado',lado);
  el.style.top=(lado?top:top+8)+'px';el.style.maxWidth=lado?(x-40)+'px':''}
-function treinoMsg(){if(!TR)return;const el=$('#tutmsg');el.innerHTML=`<small>Treino · ${Math.round(TR.rate*100)}% da velocidade · Esc: opções</small>Trecho de ${mmss(TR.a)} a ${mmss(TR.b)}${TR.last!=null?` · última volta: ${pct(TR.last)} de acerto`:''}`;el.hidden=false}
+function treinoMsg(){if(!TR)return;const el=$('#tutmsg');el.innerHTML=`<small>Treino · ${Math.round(TR.rate*100)}% da velocidade · Esc: opções</small>Trecho de ${mmss(TR.a)} a ${mmss(TR.b)}${TR.last!=null?` · última volta: ${pct(TR.last)} de acerto`:''}${corrPasta()?`<small>Nota errada? ⌫ tira a que passou · toque onde falta e aperte Enter${corrQuantas()?` · ${corrQuantas()} marcada${corrQuantas()>1?'s':''} nesta música`:''}</small>`:''}`;el.hidden=false}
 function treinoVolta(){if(TR.busy)return;let tot=0,hit=0;for(const p of players)if(p.joined)for(const n of p.notes)if(n.t>=TR.a&&n.t<TR.b){tot++;if(n.hit)hit++}
  TR.last=tot?hit/tot:null;TR.n++;treinoMsg();TR.busy=1;startShow().then(()=>{if(TR)TR.busy=0})}
 function treinoFim(){if(!TR)return;TR=null;RATE=1;SEEK=0;if(!TUT)$('#tutmsg').hidden=true}
@@ -2384,11 +2420,12 @@ function treinoFim(){if(!TR)return;TR=null;RATE=1;SEEK=0;if(!TUT)$('#tutmsg').hi
 // ---------- telas ----------
 function overlay(html){const o=$('#overlay');o.innerHTML=html;o.hidden=false}
 function pause(msg){if(state!=='play')return;const pnow=songNow();state='pause';for(const q of players)q.pw=null;ac.suspend();
- overlay(`<div class="panel"><h2>Show pausado</h2><p class="padmsg"${msg?'':' hidden'}>${esc(msg||'')}</p><div class="row"><button class="big" id="cont">Continuar</button>${TUT?'<button class="ghost" id="tskip">Pular passo</button>':TR?[.6,.75,1].map(v=>`<button class="ghost" data-v="${v}" aria-pressed="${TR.rate===v}">${v*100}% da velocidade</button>`).join('')+'<button class="ghost" id="restart">Tocar a música inteira</button>'
-   :'<button class="ghost" id="restart">Recomeçar a música</button>'+(pnow>3?'<button class="ghost" id="treinar">Treinar este trecho</button>':'')}<button class="ghost" id="back">Voltar ao camarim</button></div>${TR?'<p>No treino o som fica mais grave quando a velocidade é menor que 100%. Nada do treino entra em recorde.</p>':''}</div>`);
+ overlay(`<div class="panel"><h2>Show pausado</h2><p class="padmsg"${msg?'':' hidden'}>${esc(msg||'')}</p><div class="row"><button class="big" id="cont">Continuar</button>${TUT?'<button class="ghost" id="tskip">Pular passo</button>':TR?[.6,.75,1].map(v=>`<button class="ghost" data-v="${v}" aria-pressed="${TR.rate===v}">${v*100}% da velocidade</button>`).join('')+(corrQuantas()?'<button class="ghost" id="cdesf">Desfazer a última marcação de nota</button>':'')+'<button class="ghost" id="restart">Tocar a música inteira</button>'
+   :'<button class="ghost" id="restart">Recomeçar a música</button>'+(pnow>3?'<button class="ghost" id="treinar">Treinar este trecho</button>':'')}<button class="ghost" id="back">Voltar ao camarim</button></div>${TR?'<p>No treino o som fica mais grave quando a velocidade é menor que 100%. Nada do treino entra em recorde.</p><p>Nota errada na música? Pelo teclado, durante o treino: ⌫ (Backspace) tira a nota que acabou de passar; para pôr uma nota que falta, toque onde ela deveria estar e aperte Enter em seguida. Vale para esta música daqui em diante.</p>':''}</div>`);
  $('#cont').onclick=resume;if(TUT)$('#tskip').onclick=tutNext;else $('#restart').onclick=()=>{treinoFim();startShow()};$('#back').onclick=toLobby;$('#cont').focus();
  if(TR)document.querySelectorAll('#overlay [data-v]').forEach(b=>b.onclick=()=>{TR.rate=+b.dataset.v;TR.last=null;treinoMsg();startShow()});
- const tb=$('#treinar');if(tb)tb.onclick=()=>treinoIni(pnow-12,pnow+4)}
+ const tb=$('#treinar');if(tb)tb.onclick=()=>treinoIni(pnow-12,pnow+4);
+ const cd=$('#cdesf');if(cd)cd.onclick=()=>{const q=players.find(q=>q.joined&&!q.bot&&corrLista(q.i,false)&&corrLista(q.i,false).length);if(q)corrDesfaz(q.i);treinoMsg();startShow()}}
 // Voltar da pausa: 3, 2, 1 na tela (o som fica parado na contagem) e a música segue de onde parou.
 let resumeT=0;
 function resume(){if(state!=='pause'||resumeT)return;let n=3;const tick=()=>{if(state!=='pause'){resumeT=0;return}
@@ -2459,6 +2496,7 @@ addEventListener('keydown',e=>{
   return}
  if(e.repeat)return;
  if(state==='play'){if(e.code==='Escape'){pause();return}
+  if(TR&&!TUT&&(e.code==='Backspace'||e.code==='Enter'||e.code==='NumpadEnter')){e.preventDefault();const q=players.find(q=>q.joined&&!q.bot&&q.kb)||players.find(q=>q.joined&&!q.bot);if(q)(e.code==='Backspace'?corrTira:corrPoe)(q);return}
   const pk=powerHit(e.code);if(pk>=0){const p=kbSeat(pk,false);if(p){e.preventDefault();powerDown(p)}return}
   const h=keyHit(e.code),p=h&&kbSeat(h[0],false);if(p){e.preventDefault();press(p,h[1],e.timeStamp)}}
  else if(state==='pause'&&e.code==='Escape')resume();

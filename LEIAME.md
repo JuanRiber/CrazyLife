@@ -69,6 +69,19 @@ Na tela final, cada cartão tem um gráfico do acerto ao longo da música, em 16
 - O trecho volta ao começo sozinho, e o aviso no alto mostra o acerto da última volta. Na pausa do treino dá para escolher 60%, 75% ou 100% da velocidade, tocar a música inteira ou voltar ao camarim.
 - Mais devagar, o som fica mais grave (as faixas tocam em rotação mais lenta). No treino não há poderes e nada entra em recorde.
 
+### Corrigir nota errada no treino
+
+Quando a música tem uma nota que não existe no som, ou falta uma que existe, dá para marcar no treino, pelo teclado:
+
+- **⌫ (Backspace): "esta nota não existe".** Aperte logo depois que a nota passar (até 0,7 segundo). Ela some na volta seguinte do trecho.
+- **Enter: "faltou nota aqui".** Toque a tecla da pista na hora em que a nota deveria estar (vai dar "Fora") e aperte Enter em seguida (até 1,5 segundo). A nota aparece na volta seguinte, naquela hora e naquela pista.
+- **Desfazer:** na pausa do treino, "Desfazer a última marcação de nota".
+- O aviso do treino mostra quantas marcações a música tem.
+
+As marcações valem para aquela música e aquele instrumento daqui em diante, em todos os modos. A nota posta entra na dificuldade em que você estava e nas mais difíceis. Elas ficam no navegador e no arquivo `correcoes.json`, na pasta do jogo (só pelo `jogar.command`); o `notas.json` não muda. Para desfazer tudo de uma música, apague a parte dela nesse arquivo, ou o arquivo inteiro.
+
+Pelo controle ainda não dá para marcar; só pelo teclado. Se uma ferramenta regravar as notas da música (tablatura, baixo por modelo), as marcações continuam valendo pela hora da nota: confira se ainda fazem sentido.
+
 ### Modo Festa
 
 Várias músicas seguidas, sem voltar ao camarim, com placar somado no fim.

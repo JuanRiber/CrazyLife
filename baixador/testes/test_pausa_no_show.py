@@ -337,3 +337,34 @@ def test_renomear_e_tirar(tmp_path):
     assert t["pessoas"]["nomes"] == ["Isabela"] and list(t["pessoas"]["recordes"]) == ["Isabela"]
     S.apagar_recordes(tmp_path)                                 # apagar recordes deixa os nomes
     assert S.ler_tudo(tmp_path) == {"recordes": {}, "pessoas": {"nomes": ["Isabela"], "recordes": {}}}
+
+
+# ---------------------------------------------------------------- correções das notas (POST /correcoes)
+
+def test_correcoes_limpa_o_que_nao_e_do_jogo():
+    limpo = S.limpar_correcoes_lista([
+        {"t": 12.3456, "tipo": "tira"},
+        {"t": 12.3456, "tipo": "tira"},                    # repetida
+        {"t": 20, "tipo": "poe", "lane": 2, "n": 1},
+        {"t": -1, "tipo": "tira"}, {"t": "x", "tipo": "tira"}, {"t": 5, "tipo": "outra"},
+        {"t": 5, "tipo": "poe", "lane": 9}, "lixo",
+    ])
+    assert limpo == [{"t": 12.346, "tipo": "tira", "lane": 0, "n": 0}, {"t": 20.0, "tipo": "poe", "lane": 2, "n": 1}]
+
+
+def test_correcoes_guarda_troca_e_apaga(tmp_path):
+    S.guardar_correcoes(tmp_path, {"pasta": "musica-a", "ins": "bass", "lista": [{"t": 1, "tipo": "tira"}]})
+    tudo = S.guardar_correcoes(tmp_path, {"pasta": "musica-a", "ins": "gtr", "lista": [{"t": 2, "tipo": "poe", "lane": 1, "n": 0}]})
+    assert set(tudo["musica-a"]) == {"bass", "gtr"}
+    assert S.ler_correcoes(tmp_path) == tudo
+    tudo = S.guardar_correcoes(tmp_path, {"pasta": "musica-a", "ins": "bass", "lista": []})
+    assert set(tudo["musica-a"]) == {"gtr"}
+    assert S.guardar_correcoes(tmp_path, {"pasta": "musica-a", "ins": "gtr", "lista": []}) == {}
+
+
+def test_correcoes_recusa_pasta_e_instrumento_estranhos(tmp_path):
+    for corpo in ({"pasta": "../fora", "ins": "gtr", "lista": []}, {"pasta": "a/b", "ins": "gtr", "lista": []},
+                  {"pasta": "musica-a", "ins": "piano", "lista": []}, [], "x"):
+        with pytest.raises(ValueError):
+            S.guardar_correcoes(tmp_path, corpo)
+    assert not (tmp_path / "correcoes.json").exists()

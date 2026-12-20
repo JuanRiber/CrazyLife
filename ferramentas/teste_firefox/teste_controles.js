@@ -7,7 +7,9 @@
 //  - Controles da ponte (Joy-Con no Mac): por uma ponte falsa (ponte_falsa.py), que fala como ferramentas/ponte_controles.
 // parâmetros: pads=N (controles do navegador) · ponte=<porta>&cena=<letras> (controles da ponte, uma letra por controle:
 //   P par de Joy-Con, L Joy-Con esquerdo sozinho, R direito sozinho, O Pro Controller, p par mandado por uma ponte antiga,
-//   sem o campo "t") · duelo=1 · toca=25 (segundos de música) · musica=<trecho do nome>
+//   sem o campo "t"; G outro controle que só a ponte recebe, como o 8BitDo por Bluetooth no Chrome; X um controle que o
+//   navegador e a ponte recebem, ao mesmo tempo, que tem de entrar uma vez só: o navegador só o mostra no primeiro aperto,
+//   como o Chrome e o Firefox fazem) · duelo=1 · toca=25 (segundos de música) · musica=<trecho do nome>
 // (o parâmetro controles=N é outro teste, do teste_jogo.js: mede o desempenho com N controles tocando)
 (()=>{
 const q=new URLSearchParams(location.search);if(!q.has('pads'))return;
@@ -45,13 +47,25 @@ async function pBomba(){if(pVoo)return;pVoo=true;
  try{while(pSujo){pSujo=false;await fetch(`http://127.0.0.1:${PP}/estado`,{method:'POST',mode:'no-cors',body:JSON.stringify(pEst)})}}
  catch(e){R.err.push('ponte falsa: '+e)}finally{pVoo=false}}
 const pMuda=()=>{pSujo=true;pBomba()},pPronto=()=>ate(()=>!pVoo&&!pSujo,3000,5);
-function padPonte(k,letra){const t={P:'par',p:null,L:'jcl',R:'jcr',O:'pro'}[letra],nome={P:'Joy-Con (L/R)',p:'Joy-Con (L/R)',L:'Joy-Con (L)',R:'Joy-Con (R)',O:'Pro Controller'}[letra];
+function padPonte(k,letra){if(letra==='X')return padDois(k);
+ const t={P:'par',p:null,L:'jcl',R:'jcr',O:'pro',G:'gen'}[letra],nome={P:'Joy-Con (L/R)',p:'Joy-Con (L/R)',L:'Joy-Con (L)',R:'Joy-Con (R)',O:'Pro Controller',G:'8BitDo Ultimate 2 Wireless'}[letra];
  const e={k,nome,b:'0'.repeat(17),a:[0,0,0,0]};if(t)e.t=t;
  const o={nome:`${nome}${t?'':' (ponte antiga)'} [ponte ${k}]`,tipo:'ponte',kind:t==='jcl'||t==='jcr'?'jc1':'std',
  liga:async()=>{e.b='0'.repeat(17);pEst.pads.push(e);pMuda();await pPronto();await esp(60)},
  desliga:async()=>{pEst.pads=pEst.pads.filter(x=>x!==e);pMuda();await pPronto();await esp(60)},
  bot:(b,on)=>{const a=[...e.b];a[b]=on?'1':'0';e.b=a.join('');if(pEst.pads.includes(e))pMuda()},
  idx:()=>pEst.pads.includes(e)?16+k:null};return o}
+// X: o mesmo controle no navegador e na ponte. O navegador só mostra o controle no primeiro aperto (já com o botão apertado);
+// depois disso, se ele cair e voltar, aparece na hora (a página já teve um aperto).
+function padDois(k){const nome='Xbox Wireless Controller',e={k,t:'gen',nome,b:'0'.repeat(17),a:[0,0,0,0]};let g=null,mostrou=false;
+ const mostra=b=>{let i=0;while(NAV[i])i++;g={id:nome+' (STANDARD GAMEPAD Vendor: 045e Product: 0b13)',index:i,connected:true,mapping:'standard',timestamp:performance.now(),axes:[0,0,0,0],
+  buttons:Array.from({length:17},(_,j)=>({pressed:j===b,touched:j===b,value:j===b?1:0}))};NAV[i]=g;mostrou=true;dispatchEvent(Object.assign(new Event('gamepadconnected'),{gamepad:g}))};
+ const o={nome:nome+' [navegador e ponte '+k+']',tipo:'ambos',kind:'std',
+ liga:async()=>{e.b='0'.repeat(17);pEst.pads.push(e);pMuda();await pPronto();if(mostrou)mostra(-1);await esp(60)},
+ desliga:async()=>{pEst.pads=pEst.pads.filter(x=>x!==e);pMuda();if(g){g.connected=false;NAV[g.index]=null;const h=g;g=null;dispatchEvent(Object.assign(new Event('gamepaddisconnected'),{gamepad:h}))}await pPronto();await esp(60)},
+ bot:(b,on)=>{const a=[...e.b];a[b]=on?'1':'0';e.b=a.join('');if(pEst.pads.includes(e))pMuda();
+  if(g){g.buttons[b]={pressed:on,touched:on,value:on?1:0};g.timestamp=performance.now()}else if(on&&pEst.pads.includes(e))mostra(b)},
+ idx:()=>g?g.index:pEst.pads.includes(e)?16+k:null};return o}
 const toque=async(o,b,ms=90)=>{o.bot(b,true);await esp(ms);o.bot(b,false);await esp(70)};
 const dono=o=>{const i=o.idx();return i==null?null:J.players.find(p=>p.pad===i)||null};
 const BL={std:[6,4,5,7,0],jc1:[2,4,5,1,0]},START=9;       // botões das 5 pistas no mapa padrão e no Joy-Con sozinho (deitado)
@@ -79,6 +93,8 @@ addEventListener('load',async()=>{try{
  R.musica=b.querySelector('b').textContent;
  if(DUELO){$('#mode button[data-m="1"]').click();await esp(200)}
  R.duelo=J.duel;const cap=J.players.filter(p=>J.cabe(p)).length;R.lugaresNestaMusica=cap;
+ // quadros por segundo no camarim: o jogo lê os controles uma vez por quadro, e com poucos quadros um aperto curto se perde
+ R.quadrosPorSegundoNoCamarim=await new Promise(r=>{let n=0;const t=performance.now(),f=()=>{n++;if(performance.now()-t<1000)requestAnimationFrame(f);else r(n)};requestAnimationFrame(f)});
  for(let i=0;i<NC;i++)PADS.push(padNav('Controle de teste '+(i+1)));
  [...CENA].forEach((l,k)=>PADS.push(padPonte(k,l)));
  // 1. cada controle liga e aperta um botão: tem de cair num lugar só dele (enquanto houver lugar)
@@ -90,6 +106,7 @@ addEventListener('load',async()=>{try{
  R.vistosPeloJogo=J.listPads().filter(g=>g&&g.connected).map(g=>g.index+': '+g.id);
  R.cartoes=$$('.card.on').map(c=>({nome:c.querySelector('h3').textContent,pistas:[...c.querySelectorAll('.caps kbd')].map(k=>k.textContent).join(' '),poder:(c.querySelector('.pwk kbd')||{}).textContent,estado:(c.querySelector('.st')||{}).textContent.slice(0,70)}));
  passo('cada controle num lugar só dele',sentados.length===Math.min(PADS.length,cap)&&new Set(lug).size===lug.length,{controles:PADS.length,lugares:cap,sentados:sentados.length});
+ {const comControle=J.players.filter(p=>p.pad!=null);passo('nenhum controle entrou em dobro',comControle.length===sentados.length,{lugaresComControle:comControle.map(p=>quem(p)+' ← '+p.padId),controles:sentados.length})}
  passo('sem o aviso de que 4 controles é o máximo',!R.entrada.some(e=>/máximo/.test(e.aviso)),{aviso:(R.entrada.find(e=>/máximo/.test(e.aviso))||{}).aviso});
  if(PADS.length>cap){const s=R.entrada.filter(e=>!e.lugar);passo('quem ficou sem lugar recebe uma explicação',s.length&&s.every(e=>/lugar/i.test(e.aviso)),{avisos:[...new Set(s.map(e=>e.aviso))]})}
  // 1b. no camarim, um controle que cai deixa o lugar vago; quando volta e aperta um botão, entra de novo
@@ -122,7 +139,7 @@ addEventListener('load',async()=>{try{
  // 6. um controle cai no meio da música (um do navegador e um da ponte, se houver): o show pausa e avisa; quando ele volta,
  //    vai sozinho para o mesmo lugar, e o Start dele continua o show
  R.quedas=[];
- for(const tipo of['navegador','ponte']){const o=sentados.slice(1).find(x=>x.tipo===tipo)||sentados.find(x=>x.tipo===tipo);if(!o||J.state!=='play')continue;
+ for(const tipo of['navegador','ponte','ambos']){const o=sentados.slice(1).find(x=>x.tipo===tipo)||sentados.find(x=>x.tipo===tipo);if(!o||J.state!=='play')continue;
   const p=dono(o),lugar=p.s;await esp(1200);await o.desliga();
   const caiu=await ate(()=>J.state==='pause',4000),msg=($('#overlay .padmsg')||{}).textContent||'';
   await esp(600);await o.liga();const de=await ate(()=>dono(o),1500),msg2=($('#overlay .padmsg')||{}).textContent||'';
@@ -130,7 +147,7 @@ addEventListener('load',async()=>{try{
   const n1=placar().find(x=>x.controle===o.nome).notas;
   const q={controle:o.nome,lugar:quem(p),pausou:!!caiu,aviso:msg.slice(0,120),voltouSozinhoPara:quem(de),mesmoLugar:!!de&&de.s===lugar,avisoDepois:msg2.slice(0,90),seguiu:!!seguiu,notasDepois:n1-n0,acertosDepois:p.hits-a0};
   R.quedas.push(q);
-  passo('controle '+(tipo==='ponte'?'da ponte':'do navegador')+' que cai pausa o show e volta para o mesmo lugar',q.pausou&&q.mesmoLugar&&q.seguiu&&(q.notasDepois<3||q.acertosDepois>=.7*q.notasDepois),q);
+  passo('controle '+(tipo==='ponte'?'da ponte':tipo==='ambos'?'do navegador e da ponte':'do navegador')+' que cai pausa o show e volta para o mesmo lugar',q.pausou&&q.mesmoLugar&&q.seguiu&&(q.notasDepois<3||q.acertosDepois>=.7*q.notasDepois),q);
   if(J.state==='pause'){await toque(sentados[0],START);await ate(()=>J.state==='play',9000)}}
  R.fimTocando=placar();
  window.QETEST.fim();const fim=await ate(()=>J.state==='end',8000,100);await esp(1200);

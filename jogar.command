@@ -2,11 +2,12 @@
 # Abre o Quarteto Elétrico no navegador. Feche esta janela para parar.
 cd "$(dirname "$0")"
 PORTA=8765
-# Ponte dos controles da Nintendo: no Mac o Firefox não recebe Joy-Con nem Pro Controller por Bluetooth; a ponte lê esses
+# Ponte dos controles do Mac: no Mac o Firefox não recebe Joy-Con nem Pro Controller por Bluetooth, e o Chrome não recebeu um
+# 8BitDo Ultimate 2 por Bluetooth; a ponte lê todo controle que o macOS recebe (o jogo usa só os que o navegador não recebe). Lê esses
 # controles pelo macOS e passa para o jogo (veja ferramentas/ponte_controles.swift). Compila na primeira vez.
 PONTE=ferramentas/ponte_controles
 if [ ! -x "$PONTE" ] || [ "$PONTE.swift" -nt "$PONTE" ]; then
-  echo "Preparando a ponte dos controles da Nintendo (só na primeira vez)..."
+  echo "Preparando a ponte dos controles do Mac (só na primeira vez)..."
   swiftc -O "$PONTE.swift" -o "$PONTE" 2>/dev/null || echo "Não deu para preparar a ponte (falta o Swift). Joy-Con e Pro Controller não vão funcionar no Firefox."
 fi
 if [ -x "$PONTE" ]; then

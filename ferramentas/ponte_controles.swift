@@ -9,6 +9,11 @@
 // "jcl" / "jcr" (um Joy-Con sozinho, esquerdo ou direito: a pessoa segura deitado e ele entra como um controle à parte,
 // então quatro Joy-Con podem ser quatro jogadores).
 //
+// Desde 20/12/2026 a ponte também entrega qualquer outro controle que o macOS recebe (tipo "gen": 8BitDo, Xbox,
+// PlayStation, genéricos), com o nome que o macOS dá. Motivo: um 8BitDo Ultimate 2 por Bluetooth não entrou no jogo pelo
+// Chrome, e o macOS pega alguns controles pelo GameController sem repassar ao navegador. O jogo só usa um controle "gen"
+// quando o navegador não recebe aquele mesmo controle (veja PONTE_GEN no index.html), para ninguém entrar em dobro.
+//
 // Compila e roda sozinha pelo jogar.command:  swiftc -O ferramentas/ponte_controles.swift -o ferramentas/ponte_controles
 // Uso à mão:  ferramentas/ponte_controles   (Ctrl+C para parar)
 //   --ver         não abre a porta: só mostra, a cada mudança, o que o macOS entrega de cada controle (o nome de cada botão
@@ -29,14 +34,20 @@ func arg(_ nome: String) -> String? {
 let PORTA = NWEndpoint.Port(rawValue: UInt16(arg("--porta") ?? "") ?? 8770)!
 let VER = ARGS.contains("--ver")
 
-// Tipo de cada controle que a ponte entrega, pela categoria que o macOS dá a ele; nil: não é da Nintendo, a ponte não entrega.
+// Tipo de cada controle que a ponte entrega, pela categoria e pelo nome que o macOS dá a ele (n) e se ele tem o conjunto
+// completo de botões; nil: a ponte não entrega (controle sem o conjunto completo que não é um Joy-Con, como o Siri Remote).
+func tipoPorNome(_ n0: String, completo: Bool) -> String? {
+    let n = n0.lowercased()
+    if n.contains("joy-con") || n.contains("switch") || n.contains("nintendo") {
+        if n.contains("joy-con (l)") { return "jcl" }
+        if n.contains("joy-con (r)") { return "jcr" }
+        guard completo else { return nil }
+        return n.contains("joy-con") ? "par" : "pro"
+    }
+    return completo ? "gen" : nil
+}
 func tipo(_ c: GCController) -> String? {
-    let n = (c.productCategory + " " + (c.vendorName ?? "")).lowercased()
-    guard n.contains("joy-con") || n.contains("switch") || n.contains("nintendo") else { return nil }
-    if n.contains("joy-con (l)") { return "jcl" }
-    if n.contains("joy-con (r)") { return "jcr" }
-    guard c.extendedGamepad != nil else { return nil }
-    return n.contains("joy-con") ? "par" : "pro"
+    tipoPorNome(c.productCategory + " " + (c.vendorName ?? ""), completo: c.extendedGamepad != nil)
 }
 func solto(_ t: String?) -> Bool { t == "jcl" || t == "jcr" }
 
@@ -44,8 +55,10 @@ func solto(_ t: String?) -> Bool { t == "jcl" || t == "jcr" }
 // Mapa padrão do navegador, por posição: 0 baixo, 1 direita, 2 esquerda, 3 cima, 4 L, 5 R, 6 ZL, 7 ZR, 8 −, 9 +,
 // 10/11 analógicos apertados, 12-15 direcional (cima, baixo, esquerda, direita), 16 Home.
 // O GameController nomeia pelo rótulo (A é o da direita no Switch), então B vai para o 0 e A para o 1.
-func estado(_ g: GCExtendedGamepad) -> (String, [Double]) {
-    let bs: [GCControllerButtonInput?] = [g.buttonB, g.buttonA, g.buttonY, g.buttonX, g.leftShoulder, g.rightShoulder,
+// Nos outros controles (gen) o A é o de baixo, como no Xbox: A no 0, B no 1, X no 2, Y no 3.
+func estado(_ g: GCExtendedGamepad, nintendo: Bool = true) -> (String, [Double]) {
+    let frente: [GCControllerButtonInput?] = nintendo ? [g.buttonB, g.buttonA, g.buttonY, g.buttonX] : [g.buttonA, g.buttonB, g.buttonX, g.buttonY]
+    let bs: [GCControllerButtonInput?] = frente + [g.leftShoulder, g.rightShoulder,
                                           g.leftTrigger, g.rightTrigger, g.buttonOptions, g.buttonMenu,
                                           g.leftThumbstickButton, g.rightThumbstickButton,
                                           g.dpad.up, g.dpad.down, g.dpad.left, g.dpad.right, g.buttonHome]
@@ -114,7 +127,14 @@ if ARGS.contains("--autoteste") {
     if soltoBotoes([], Array(todos)) != String(repeating: "0", count: 18) { falhas += 1; print("autoteste: nada apertado devia ser tudo 0") }
     if soltoBotoes(["Button A", "Left Shoulder"], ["Button A", "Left Shoulder"]) != "10001000000000000" { falhas += 1; print("autoteste: dois botões juntos") }
     if soltoBotoes(["Left Thumbstick Up", "Right Thumbstick Down"], Array(todos)) != String(repeating: "0", count: 18) { falhas += 1; print("autoteste: o analógico não devia acender nada") }
-    print(falhas == 0 ? "autoteste: ok (\(casos.count + 3) casos)" : "autoteste: \(falhas) falha(s)")
+    let tipos: [(String, Bool, String?)] = [("Joy-Con (L)", false, "jcl"), ("Joy-Con (R)", false, "jcr"), ("Joy-Con (L/R)", true, "par"),
+        ("Nintendo Switch Pro Controller Pro Controller", true, "pro"), ("Switch Pro Controller", false, nil),
+        ("Gamepad 8BitDo Ultimate 2 Wireless", true, "gen"), ("Xbox One Xbox Wireless Controller", true, "gen"),
+        ("DualSense DualSense Wireless Controller", true, "gen"), ("Siri Remote", false, nil)]
+    for (n, comp, esperado) in tipos where tipoPorNome(n, completo: comp) != esperado {
+        falhas += 1; print("autoteste: \(n) devia ser \(esperado ?? "nil"), veio \(tipoPorNome(n, completo: comp) ?? "nil")")
+    }
+    print(falhas == 0 ? "autoteste: ok (\(casos.count + 3 + tipos.count) casos)" : "autoteste: \(falhas) falha(s)")
     exit(falhas == 0 ? 0 : 1)
 }
 
@@ -131,9 +151,9 @@ func json() -> String {
         guard let t = tipo(c), let k = vagas[ObjectIdentifier(c)] else { continue }
         let b: String, a: [Double]
         if solto(t) { (b, a) = estadoSolto(c.physicalInputProfile) }
-        else if let g = c.extendedGamepad { (b, a) = estado(g) }
+        else if let g = c.extendedGamepad { (b, a) = estado(g, nintendo: t != "gen") }
         else { continue }
-        let nome = (c.vendorName ?? "Nintendo").replacingOccurrences(of: "\"", with: "")
+        let nome = (c.vendorName ?? (t == "gen" ? "Controle" : "Nintendo")).replacingOccurrences(of: "\"", with: "").replacingOccurrences(of: "\\", with: "")
         pads.append("{\"k\":\(k),\"t\":\"\(t)\",\"nome\":\"\(nome)\",\"b\":\"\(b)\",\"a\":[\(a.map { String($0) }.joined(separator: ","))]}")
     }
     return "{\"pads\":[\(pads.joined(separator: ","))]}"
@@ -173,7 +193,7 @@ GCController.controllers().forEach(liga)
 
 if VER {
     // Só olhar: o que o macOS entrega de cada controle, a cada mudança.
-    print("ponte (--ver): mostrando os controles da Nintendo que o macOS entrega; Ctrl+C para parar")
+    print("ponte (--ver): mostrando os controles que o macOS entrega; Ctrl+C para parar")
     var antes = ""
     Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in
         var linhas: [String] = []
@@ -184,7 +204,7 @@ if VER {
             l += "\n    apertados: \(apertados(p, comAnalogico: true).sorted().joined(separator: ", "))"
             if let t = t {
                 if solto(t) { l += "\n    para o jogo: \(estadoSolto(p).0)" }
-                else if let g = c.extendedGamepad { l += "\n    para o jogo: \(estado(g).0)" }
+                else if let g = c.extendedGamepad { l += "\n    para o jogo: \(estado(g, nintendo: t != "gen").0)" }
             }
             linhas.append(l)
         }

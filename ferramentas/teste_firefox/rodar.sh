@@ -21,6 +21,8 @@
 #       resumo: .venv/bin/python ferramentas/teste_firefox/analisa_controles.py <nome>
 #   emendas do som, fora do tempo real (pedaços contra o arquivo inteiro):
 #                             rodar.sh emenda 300 "__emenda.html?pasta=santana-she-s-not-there"
+#   no Chrome em vez do Firefox (sem janela também):  QE_TESTE_NAVEGADOR=chrome rodar.sh ...
+#       (no Chrome, mais de 3 controles do navegador mostram o aviso de que 4 é o máximo, como deve ser)
 # resumo de uma rodada do jogo:  .venv/bin/python ferramentas/teste_firefox/analisa.py <nome>
 #
 # Os resultados e o perfil do Firefox (uns 150 MB por rodada) ficam na pasta de QE_TESTE_SAIDA ou, sem ela, na pasta
@@ -44,11 +46,17 @@ cp "$S/user.js" "$PERFIL/user.js"; : > "$O/$N.log"
 PF=""; if [[ "$3" =~ ponte=([0-9]+) ]]; then "$PY" "$S/ponte_falsa.py" "${BASH_REMATCH[1]}" & PF=$!; fi      # ponte falsa dos Joy-Con, para o teste dos controles
 sleep 1
 ps -p "$SRV" >/dev/null 2>&1 || { echo "o servidor do teste não subiu (a mensagem acima diz por quê)"; exit 1; }
+if [ "$QE_TESTE_NAVEGADOR" = chrome ]; then
+  CHR="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"; [ -x "$CHR" ] || { echo "não achei o Chrome em $CHR"; kill "$SRV" $PF 2>/dev/null; exit 1; }
+  "$CHR" --headless=new --user-data-dir="$PERFIL" --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required \
+    --window-size=1440,900 "$URL" > "$O/$N.ffout" 2>&1 & FF=$!
+else
 "$FFX" --headless --no-remote --profile "$PERFIL" "$URL" > "$O/$N.ffout" 2>&1 & FF=$!
+fi
 sleep 2
 "$PY" "$S/mem.py" "$FF" "$O/$N.mem" & MEM=$!
 T0=$(date +%s)
-while [ $(( $(date +%s) - T0 )) -lt "$MAX" ]; do grep -q '"fim": *true' "$O/$N.log" 2>/dev/null && break; ps -p "$FF" >/dev/null 2>&1 || { echo "o Firefox do teste fechou sozinho"; break; }; sleep 2; done
+while [ $(( $(date +%s) - T0 )) -lt "$MAX" ]; do grep -q '"fim": *true' "$O/$N.log" 2>/dev/null && break; ps -p "$FF" >/dev/null 2>&1 || { echo "o navegador do teste fechou sozinho"; break; }; sleep 2; done
 sleep 1; kill "$FF" 2>/dev/null; sleep 1; kill "$MEM" "$SRV" 2>/dev/null; [ -n "$PF" ] && kill "$PF" 2>/dev/null
 { echo "--- depois"; date "+%H:%M:%S"; uptime; memory_pressure 2>/dev/null | tail -1; } >> "$O/$N.sis" 2>&1
 echo "terminou $N em $(( $(date +%s) - T0 )) s; linhas no registro: $(wc -l < "$O/$N.log" 2>/dev/null || echo 0)"

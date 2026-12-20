@@ -432,7 +432,41 @@ const PONTE={pads:[],t:0,ok:false};
 if(location.protocol==='http:'&&typeof EventSource==='function'){try{const es=new EventSource('http://127.0.0.1:8770/');
  es.onmessage=e=>{try{PONTE.pads=JSON.parse(e.data).pads||[];PONTE.t=performance.now();PONTE.ok=true}catch(_){}};
  es.onerror=()=>{PONTE.pads=[];PONTE.ok=false}}catch(_){}}
-const NIN_NAV=g=>g&&g.connected&&(/^057e-/i.test(g.id)||/Vendor: 057e/i.test(g.id));
+// Controle da Nintendo que o próprio navegador recebe. Pelo número do fabricante (Firefox "057e-...", Chrome "Vendor: 057e") ou
+// pelo nome (o Safari, que lê pelo mesmo GameController da ponte, dá só o nome: "Pro Controller", "Joy-Con (L/R)").
+const NIN_NAV=g=>g&&g.connected&&(/^057e-/i.test(g.id)||/Vendor: 057e/i.test(g.id)||/pro controller|joy-?con|nintendo/i.test(g.id));
+// ---------- outros controles pela ponte (tipo 'gen': 8BitDo, Xbox, PlayStation, genéricos) ----------
+// A ponte entrega todo controle que o macOS recebe, e o macOS recebe também os que o navegador recebe (quase todos). Sem
+// cuidado, um controle de Xbox entraria duas vezes, uma pelo navegador e outra pela ponte. Por isso um controle 'gen' da ponte
+// só aparece no jogo depois do primeiro botão apertado nele: o navegador também só mostra um controle depois de um botão, e
+// mostra no mesmo aperto. Se nesse aperto (de 150 ms antes a 250 ms depois) algum controle do navegador também teve um botão
+// apertado, é o mesmo controle: vale o do navegador, e o da ponte fica escondido. Se em 300 ms nenhum apareceu, o navegador
+// não recebe este controle (o 8BitDo Ultimate 2 por Bluetooth no Chrome, 20/12/2026): o da ponte entra, e já entra num lugar
+// do camarim, como se fosse aquele aperto. Um controle da ponte que já tinha entrado e cai volta sem esperar (até 10 min).
+// Se o controle do navegador que era o mesmo sumir, o da ponte volta a esperar um botão para conferir de novo.
+// E se o navegador mostrar depois um controle com o mesmo nome de um da ponte que já entrou, apertado no mesmo instante,
+// fica o da ponte e o do navegador é escondido.
+const PONTE_GEN={},PONTE_GEN_ANTES={},PONTE_ENTRA=new Set(),NAV_TOQUE={};
+const algumApertado=bs=>{for(const b of bs)if(b&&(b.pressed||b.value>.5))return true;return false};
+const nomeSimples=id=>String(id).replace(/\s*\(.*$/,'').replace(/^[0-9a-f]{1,4}-[0-9a-f]{1,4}-/i,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const nomesParecidos=(x,y)=>{const a=nomeSimples(x),b=nomeSimples(y);return a.length>3&&b.length>3&&(a.includes(b)||b.includes(a))};
+function ponteGen(nav,now){
+ for(const k in NAV_TOQUE){const g=nav[k];if(!(g&&g.connected&&g.id===NAV_TOQUE[k].id))delete NAV_TOQUE[k]}
+ for(const g of nav){if(!g||!g.connected||NIN_NAV(g))continue;let r=NAV_TOQUE[g.index];const ap=algumApertado(g.buttons);
+  if(!r)r=NAV_TOQUE[g.index]={id:g.id,ap:false,t:-1e9,visto:now,dupDe:null};
+  if(ap&&!r.ap){r.t=now;   // um botão desceu (ou o controle apareceu já com um botão apertado)
+   if(now-r.visto<1000&&r.dupDe==null)for(const k in PONTE_GEN){const G=PONTE_GEN[k];if(G.st==='ok'&&Math.abs(G.tb-now)<=150&&nomesParecidos(G.nome,g.id))r.dupDe=+k}}
+  r.ap=ap}
+ const vivos=new Set();
+ if(PONTE.ok)for(const q of PONTE.pads){if(q.t!=='gen'||q.k>7)continue;vivos.add(q.k);let G=PONTE_GEN[q.k];
+  if(!G||G.nome!==q.nome){const A=PONTE_GEN_ANTES[q.k];delete PONTE_GEN_ANTES[q.k];
+   G=PONTE_GEN[q.k]={nome:q.nome,st:A&&A.nome===q.nome&&A.st==='ok'&&now-A.t<6e5?'ok':'esp',t0:0,tb:-1e9,ap:false,dup:null}}
+  const ap=q.b.includes('1');if(ap&&!G.ap){G.tb=now;if(G.st==='esp'&&!G.t0)G.t0=now}G.ap=ap;
+  if(G.st==='esp'&&G.t0){const i=Object.keys(NAV_TOQUE).find(i=>NAV_TOQUE[i].t>=G.t0-150&&NAV_TOQUE[i].t<=G.t0+250);
+   if(i!=null){G.st='dup';G.dup=+i}else if(now-G.t0>300){G.st='ok';PONTE_ENTRA.add(16+q.k)}}
+  if(G.st==='dup'&&!NAV_TOQUE[G.dup]){G.st='esp';G.t0=0;G.dup=null}}
+ for(const k in PONTE_GEN)if(!vivos.has(+k)){const G=PONTE_GEN[k];PONTE_GEN_ANTES[k]={nome:G.nome,st:G.st,t:now};delete PONTE_GEN[k];PONTE_ENTRA.delete(16+ +k)}
+ for(const k in NAV_TOQUE)if(NAV_TOQUE[k].dupDe!=null&&!(PONTE_GEN[NAV_TOQUE[k].dupDe]&&PONTE_GEN[NAV_TOQUE[k].dupDe].st==='ok'))NAV_TOQUE[k].dupDe=null}
 const NIN_JC=g=>NIN_NAV(g)&&/057e-200[67]|Product: 200[67]|joy-?con/i.test(g.id);   // Joy-Con que o próprio navegador recebe
 const JC1L='Joy-Con (L)',JC1R='Joy-Con (R)';                                         // um Joy-Con sozinho, vindo da ponte
 function listPads(){const a=navigator.getGamepads?[...navigator.getGamepads()]:[];
@@ -440,9 +474,13 @@ function listPads(){const a=navigator.getGamepads?[...navigator.getGamepads()]:[
  // q.t é o tipo: 'par' (Joy-Con esquerdo e direito juntos), 'jcl' / 'jcr' (um Joy-Con sozinho: joga deitado e é um controle à
  // parte, então quatro Joy-Con podem ser quatro pessoas) e 'pro'. Uma ponte antiga não manda o tipo, e aí vale o nome.
  // Se o navegador já recebe controles desse tipo (fora do Mac, ou por cabo), ficam os do navegador, para ninguém contar em dobro.
+ // 'gen': qualquer outro controle (8BitDo, Xbox, PlayStation...), só quando o navegador não recebe aquele mesmo (ponteGen, acima).
+ ponteGen(a,performance.now());
+ for(const k in NAV_TOQUE)if(NAV_TOQUE[k].dupDe!=null)a[k]=null;   // mesmo controle de um da ponte que já estava no jogo
  if(PONTE.ok&&PONTE.pads.length){const now=performance.now(),temJC=a.some(NIN_JC),temPro=a.some(g=>NIN_NAV(g)&&!NIN_JC(g));
-  for(const q of PONTE.pads){if(q.k>7)continue;const t=q.t||(/joy-con/i.test(q.nome)?'par':'pro');if(t==='pro'?temPro:temJC)continue;
-   a[16+q.k]={id:t==='jcl'?JC1L:t==='jcr'?JC1R:t==='par'?JLR:'Pro Controller (ponte)',mapping:'standard',index:16+q.k,connected:now-PONTE.t<3000,timestamp:PONTE.t,
+  for(const q of PONTE.pads){if(q.k>7)continue;const t=q.t||(/joy-con/i.test(q.nome)?'par':'pro');
+   if(t==='gen'?!(PONTE_GEN[q.k]&&PONTE_GEN[q.k].st==='ok'):t==='pro'?temPro:temJC)continue;
+   a[16+q.k]={id:t==='jcl'?JC1L:t==='jcr'?JC1R:t==='par'?JLR:t==='gen'?q.nome+' (ponte)':'Pro Controller (ponte)',mapping:'standard',index:16+q.k,connected:now-PONTE.t<3000,timestamp:PONTE.t,
     buttons:[...q.b].map(c=>({pressed:c==='1',value:c==='1'?1:0})),axes:q.a.slice()}}}
  // Vários pares (duas pessoas, cada uma com um esquerdo e um direito): o 1º esquerdo com o 1º direito, o 2º com o 2º, na ordem em que
  // o navegador os numera. Quem sobrar sem par joga com o Joy-Con deitado.
@@ -2495,14 +2533,14 @@ function pollPads(){
  const lig=pads.reduce((t,g,k)=>g&&g.connected?t+k+',':t,'');
  if(lig!==padLig){padLig=lig;if(state==='lobby')renderCards()}   // o número que cada cartão mostra é a ordem entre os ligados
  if(state==='play'||state==='pause')for(const p of players)if(p.pad!=null&&!(pads[p.pad]&&pads[p.pad].connected))padGone(p.pad);
- for(const gp of pads){if(!gp)continue;const prev=padPrev[gp.index]||[],cur=padButtons(gp),down=i=>cur[i]&&!prev[i],up=i=>!cur[i]&&prev[i];
+ for(const gp of pads){if(!gp)continue;const prev=padPrev[gp.index]||[],cur=padButtons(gp),down=i=>cur[i]&&!prev[i],up=i=>!cur[i]&&prev[i],entra=PONTE_ENTRA.delete(gp.index);   // entra: controle da ponte que acabou de aparecer pelo aperto de um botão
   const p=players.find(q=>q.pad===gp.index);
   if(CAP){if(CAP.t==='pad'&&CAP.skip&&CAP.gi===gp.index){const r=axRest(gp);for(const j of CAP.skip)if(j>=AX0&&j<HAT0){const k=(j-AX0)>>1;if(Math.abs(gp.axes[k]-(r[k]??0))<.25)CAP.skip.delete(j)}}   // eixo que voltou ao repouso volta a valer (o direcional em eixo: esquerda e direita são lados do mesmo eixo)
   if(CAP.t==='pad'&&(CAP.gi==null||CAP.gi===gp.index)){const i=cur.findIndex((v,j)=>v&&!prev[j]);if(i>=0)capPad(gp,i,cur)}padPrev[gp.index]=cur;continue}
   if(state==='calib'){if(cur.some((v,i)=>v&&!prev[i]))calTap(gp.timestamp)}
   else if(state==='lobby'){
    // Controle livre: entra no primeiro lugar vago; se não houver, no primeiro lugar sem controle (quem está no teclado continua podendo usar as teclas).
-   if(!p){if(cur.some((v,i)=>v&&!prev[i])){const sv=LOB.pads&&players.find(q=>q.s===LOB.pads[gp.id]&&!q.joined&&cabe(q)),f=sv||vacantFor(-1)||players.find(q=>q.pad==null&&(q.joined||cabe(q)));if(f){f.joined=true;f.pad=gp.index;f.padId=gp.id;f.padKind=padKind(gp.id);renderCards();padHint();}else hint(semLugarMsg())}}   // todo controle entra direto no mapa padrão (LT LB RB RT e A); configurar é só pelo botão "Personalizar um controle"
+   if(!p){if(entra||cur.some((v,i)=>v&&!prev[i])){const sv=LOB.pads&&players.find(q=>q.s===LOB.pads[gp.id]&&!q.joined&&cabe(q)),f=sv||vacantFor(-1)||players.find(q=>q.pad==null&&(q.joined||cabe(q)));if(f){f.joined=true;f.pad=gp.index;f.padId=gp.id;f.padKind=padKind(gp.id);renderCards();padHint();}else hint(semLugarMsg())}}   // todo controle entra direto no mapa padrão (LT LB RB RT e A); configurar é só pelo botão "Personalizar um controle"
    else{// botão que a pessoa pôs numa pista ou no poder (controle personalizado) não navega no camarim
     const m=padMapOf(p),nav=i=>down(i)&&!(m&&(m.lanes.includes(i)||m.power===i||m.start===i));
     let ch=0;if(nav(14)){p.diff=Math.max(0,p.diff-1);ch=1}if(nav(15)){p.diff=Math.min(DIFF.length-1,p.diff+1);ch=1}
@@ -2588,8 +2626,10 @@ $('#mapax').onclick=()=>{capEnd();hint('Personalização cancelada. Nada mudou.'
 // Serve para saber se um controle chega ao jogo (o do Switch, no Firefox do Mac, às vezes não chega).
 let padVerT=0;
 function padVer(){const el=$('#padinfo'),a=(navigator.getGamepads?[...navigator.getGamepads()]:[]).filter(g=>g&&g.connected).concat(listPads().slice(16).filter(g=>g&&g.connected));
- el.textContent=!a.length?'Nenhum controle chegou ao navegador. Ligue o controle e aperte um botão. Se continuar assim, o navegador não está recebendo este controle.'+(PONTE.ok?'':'\n\nJoy-Con ou Pro Controller no Mac: o Firefox não recebe esses controles por Bluetooth. Abra o jogo pelo jogar.command, que liga a ponte dos controles da Nintendo.')
- :a.map(g=>`${padNome(g.id)}  [${g.id}]\n  ${g.mapping==='standard'?'mapa padrão':'sem mapa padrão'}${NIN_FF.test(g.id)?' (Switch no Firefox: o jogo põe os botões na ordem padrão)':g.index>=16?' (pela ponte dos controles da Nintendo)':''}; ${g.buttons.length} botões, ${g.axes.length} eixos\n  apertados: ${g.buttons.map((b,i)=>b.pressed||b.value>.5?'Botão '+(i+1):'').filter(Boolean).join(', ')||'nenhum'}\n  eixos: ${g.axes.map(v=>v.toFixed(2)).join('  ')}`).join('\n\n')
+ const esp=Object.values(PONTE_GEN).filter(G=>G.st!=='ok').map(G=>`${padNome(G.nome)} (pela ponte dos controles do Mac): ${G.st==='dup'?'o navegador já recebe este controle, então vale o do navegador.':'aperte um botão nele. Se o navegador não mostrar este controle, ele entra pela ponte.'}`).join('\n\n');
+ el.textContent=!a.length?(esp||'Nenhum controle chegou ao navegador. Ligue o controle e aperte um botão. Se continuar assim, o navegador não está recebendo este controle.'+(PONTE.ok?'':'\n\nNo Mac, alguns controles por Bluetooth (Joy-Con, Pro Controller, 8BitDo) não chegam ao navegador. Abra o jogo pelo jogar.command, que liga a ponte dos controles do Mac.'))
+ :a.map(g=>`${padNome(g.id)}  [${g.id}]\n  ${g.mapping==='standard'?'mapa padrão':'sem mapa padrão'}${NIN_FF.test(g.id)?' (Switch no Firefox: o jogo põe os botões na ordem padrão)':g.index>=16?' (pela ponte dos controles do Mac)':''}; ${g.buttons.length} botões, ${g.axes.length} eixos\n  apertados: ${g.buttons.map((b,i)=>b.pressed||b.value>.5?'Botão '+(i+1):'').filter(Boolean).join(', ')||'nenhum'}\n  eixos: ${g.axes.map(v=>v.toFixed(2)).join('  ')}`).join('\n\n')
+  +(esp?'\n\n'+esp:'')
   +((n=>n?'\n\n'+(n>1?'Os Joy-Con estão juntos no jogo em '+n+' controles (cada um com um esquerdo e um direito).':'Os dois Joy-Con estão juntos no jogo como um controle só (Joy-Con L+R).'):'')(listPads().filter(g=>g&&g.id===JLR).length))}
 $('#padver').onclick=()=>{const el=$('#padinfo');el.hidden=!el.hidden;clearInterval(padVerT);if(!el.hidden){padVer();padVerT=setInterval(()=>{if(el.hidden||!el.isConnected)clearInterval(padVerT);else padVer()},150)}};
 renderMapas();

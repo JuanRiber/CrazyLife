@@ -429,9 +429,13 @@ const SHOWAV={on:false,t:0};
 if(location.protocol==='http:')setInterval(()=>{const on=state==='play'||state==='pause'||!!(FESTA.run||FESTA.loading),now=performance.now();
  if(on?(!SHOWAV.on||now-SHOWAV.t>=5000):SHOWAV.on){SHOWAV.on=on;SHOWAV.t=now;try{fetch('/show',{method:'POST',body:on?'1':'0',keepalive:true}).catch(()=>{})}catch(_){}}},500);
 const PONTE={pads:[],t:0,ok:false};
-if(location.protocol==='http:'&&typeof EventSource==='function'){try{const es=new EventSource('http://127.0.0.1:8770/');
+// Se a ponte cai e volta (o jogar.command aberto de novo, ou a ponte religada), o Chrome reconecta sozinho, mas o Firefox fecha
+// o EventSource de vez (readyState 2) e a página ficava sem os controles da ponte até ser recarregada (visto em 20/12/2026).
+// Por isso, fechado, ele é aberto de novo a cada 2 s.
+function ligaPonte(){try{const es=new EventSource('http://127.0.0.1:8770/');
  es.onmessage=e=>{try{PONTE.pads=JSON.parse(e.data).pads||[];PONTE.t=performance.now();PONTE.ok=true}catch(_){}};
- es.onerror=()=>{PONTE.pads=[];PONTE.ok=false}}catch(_){}}
+ es.onerror=()=>{PONTE.pads=[];PONTE.ok=false;if(es.readyState===2){es.close();setTimeout(ligaPonte,2000)}}}catch(_){}}
+if(location.protocol==='http:'&&typeof EventSource==='function')ligaPonte();
 // Controle da Nintendo que o próprio navegador recebe. Pelo número do fabricante (Firefox "057e-...", Chrome "Vendor: 057e") ou
 // pelo nome (o Safari, que lê pelo mesmo GameController da ponte, dá só o nome: "Pro Controller", "Joy-Con (L/R)").
 const NIN_NAV=g=>g&&g.connected&&(/^057e-/i.test(g.id)||/Vendor: 057e/i.test(g.id)||/pro controller|joy-?con|nintendo/i.test(g.id));

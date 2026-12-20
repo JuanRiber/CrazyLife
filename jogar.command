@@ -19,12 +19,24 @@ if [ -x "$PONTE" ]; then
   done
   for i in 1 2 3 4 5 6 7 8 9 10; do lsof -nP -iTCP:8770 -sTCP:LISTEN >/dev/null 2>&1 || break; sleep 0.2; done
   lsof -nP -iTCP:8770 -sTCP:LISTEN >/dev/null 2>&1 && echo "A porta 8770 está ocupada por outro programa: Joy-Con e Pro Controller não vão funcionar no Firefox até ela ficar livre."
-  "$PONTE" >/dev/null 2>&1 &
+  # Se a ponte cair, ela é ligada de novo em 1 s. Em 20/12/2026 ela sumiu logo depois de aberta, uma vez, sem deixar rastro
+  # (a saída ia para o lixo); agora o que ela diz fica em qe-ponte.log, na pasta temporária, para saber por quê.
+  LOG_PONTE="${TMPDIR:-/tmp}/qe-ponte.log"
+  echo "--- jogar.command em $(date '+%d/%m %H:%M:%S')" >> "$LOG_PONTE"
+  # kill -0 $$: o laço acaba junto com esta janela, mesmo que ela seja fechada à força (senão ficaria religando uma ponte velha).
+  ( while kill -0 $$ 2>/dev/null; do "$PONTE" >> "$LOG_PONTE" 2>&1; echo "ponte saiu (código $?) em $(date '+%H:%M:%S'); ligando de novo" >> "$LOG_PONTE"; sleep 1; done ) &
   PID_PONTE=$!
-  trap 'kill $PID_PONTE 2>/dev/null' EXIT
 fi
+# Ao fechar (a janela, Ctrl+C ou um kill neste script): primeiro o laço da ponte (para não religar), depois a ponte e o servidor.
+# O servidor roda em segundo plano com "wait": em primeiro plano, um sinal só para este script deixava o servidor aberto sozinho,
+# segurando a porta do jogo (visto em 20/12/2026).
+fecha(){ [ -n "$PID_PONTE" ] && { kill "$PID_PONTE" 2>/dev/null; pkill -f "$PONTE" 2>/dev/null; }; [ -n "$PID_SRV" ] && kill "$PID_SRV" 2>/dev/null; }
+trap fecha EXIT
+trap 'exit 0' HUP INT TERM
 (sleep 1; open "http://localhost:$PORTA/") &
 echo "Quarteto Elétrico rodando em http://localhost:$PORTA"
 echo "Feche esta janela para parar o jogo."
 # O servidor do jogo entrega os arquivos e pausa o preparo de músicas enquanto há show (veja ferramentas/servidor_jogo.py).
-/usr/bin/python3 ferramentas/servidor_jogo.py $PORTA 2>/dev/null
+/usr/bin/python3 ferramentas/servidor_jogo.py $PORTA 2>/dev/null &
+PID_SRV=$!
+wait "$PID_SRV"

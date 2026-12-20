@@ -162,7 +162,7 @@ func json() -> String {
 func enviar() {
     ultimoJson = json()
     let msg = "data: \(ultimoJson)\n\n".data(using: .utf8)!
-    for c in clientes { c.send(content: msg, completion: .contentProcessed { _ in }) }
+    for c in clientes { c.send(content: msg, completion: .contentProcessed { e in if e != nil { c.cancel() } }) }
     sujo = false
 }
 
@@ -227,6 +227,13 @@ func falhou(_ porque: String) {
     }
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { abrir() }
 }
+// Página fechada ou recarregada: a leitura termina, e a conexão é cancelada (sai de clientes pelo stateUpdateHandler).
+// Sem isto as conexões fechadas ficavam abertas na ponte para sempre, uma a cada recarga da página (visto em 20/12/2026).
+func fimDaPagina(_ con: NWConnection) {
+    con.receive(minimumIncompleteLength: 1, maximumLength: 8192) { _, _, fim, erro in
+        if fim || erro != nil { con.cancel() } else { fimDaPagina(con) }
+    }
+}
 func abrir() {
     let par = NWParameters.tcp
     par.requiredLocalEndpoint = NWEndpoint.hostPort(host: "127.0.0.1", port: PORTA)
@@ -239,6 +246,7 @@ func abrir() {
             con.send(content: cab.data(using: .utf8)!, completion: .contentProcessed { _ in })
             clientes.append(con)
             sujo = true
+            fimDaPagina(con)
         }
         con.stateUpdateHandler = { st in
             switch st { case .failed, .cancelled: clientes.removeAll { $0 === con }; default: break }

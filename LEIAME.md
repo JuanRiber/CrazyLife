@@ -273,6 +273,8 @@ Na guitarra vale, em cada compasso, a faixa de guitarra da tablatura com mais no
 
 Com `--medir` só mostra o quanto a tablatura bate com a gravação. Sem ele, grava o baixo novo se o alinhamento for bom; se não for (outra versão da música, tablatura incompleta), fica o automático. O baixo anterior fica em `notas.antes-tab.json`, e `refazer_baixo.py` não mexe mais no baixo que veio de tablatura.
 
+**Trecho aceito pelo ritmo (20/12/2026).** A tablatura só valia num trecho se a altura escrita soasse no som do baixo. No slap e pop e em nota muito curta, a rede não ouve a altura, e o trecho ficava com o baixo automático mesmo com o ritmo todo batendo: o verso de Slow Ride tinha 18 notas em 19 s e nenhum slap. Agora, sem a altura confirmada, o trecho vale se 75% das notas escritas acham ataque no som e 75% dos ataques fortes do som (fora o bumbo vazado) têm nota escrita (`RITMO` em `aplicar_tab.py`). A segunda conta segura a tablatura rala em cima de um baixo cheio (improviso de How Many More Times), que continua no automático. Mudou o baixo de Slow Ride (181 → 237 de 263 compassos pela tablatura, 1283 → 1490 notas, 103 → 201 com efeito), Fairies Wear Boots (160 → 182 de 185), How Many More Times (+7 compassos) e One Thing Leads to Another (+1). O `--medir` mostra quantos compassos entraram pelo ritmo.
+
 Para refazer só as notas de uma música já separada (leva uns 5 minutos, sem separar de novo):
 
 ```

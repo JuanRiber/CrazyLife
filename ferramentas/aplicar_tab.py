@@ -34,6 +34,7 @@ import pistas_tab as T
 
 SNAP = 0.05        # s: a nota da tablatura vai para o ataque do som que estiver a até isso
 BOM = 0.55         # parte das notas de um trecho que precisa achar ataque no som para a tablatura valer
+RITMO = 0.75       # sem a altura confirmada, o trecho vale se esta parte das notas acha ataque E dos ataques fortes tem nota
 ECO = 0.15         # s: ataque forte a menos disso de uma nota escrita é eco dela (slide, vibrato), não nota nova
 LONGE = 0.11       # s: segunda chance, só para ataque forte que ficou sem nota
 PASSO = 0.005
@@ -491,9 +492,25 @@ def main():
     # trechos em que a tablatura bate com o som: janela de 9 compassos
     comp = np.array([n[3] for n in notas])
     ok_m = np.zeros(n_ms, bool)
+    # Slap, pop e nota muito curta: a rede não ouve a altura escrita e o trecho era recusado mesmo com o ritmo
+    # todo batendo (verso de Slow Ride). Sem a altura, vale o ritmo conferido nos dois sentidos: as notas escritas
+    # acham ataque e os ataques fortes do som (fora o bumbo vazado) têm nota escrita. Tablatura rala em cima de
+    # um baixo cheio (improviso de How Many More Times) não passa no segundo, e ali continua o automático.
+    kick = np.array([n[0] for n in J["notas"][3] if n[1] == 0])
+    ft = [t for t, s_ in zip(cand_t, cand_s) if s_ >= max(0.5, float(np.median(cand_s))) and not (len(kick) and np.min(np.abs(kick - t)) <= 0.035)]
+    ft = np.array([t for i, t in enumerate(ft) if i == 0 or t - ft[i - 1] > 0.06])      # estalo e grave da mesma nota: um ataque só
+    enc_t = np.array([n[4] for n in notas])
+    explicado = np.array([len(enc_t) > 0 and np.min(np.abs(enc_t - t)) <= ECO for t in ft], bool)
+    pelo_ritmo = 0
     for m in range(n_ms):
         j = (comp >= m - 4) & (comp <= m + 4)
-        ok_m[m] = j.sum() >= 4 and achou[j].mean() >= BOM and soa[j].mean() >= max(1.3 * acaso, 0.2)
+        if j.sum() < 4 or achou[j].mean() < BOM:
+            continue
+        ok_m[m] = soa[j].mean() >= max(1.3 * acaso, 0.2)
+        if not ok_m[m] and achou[j].mean() >= RITMO:
+            w = (ft >= S[max(0, m - 4)]) & (ft < S[min(n_ms, m + 5)])
+            ok_m[m] = w.sum() >= 4 and explicado[w].mean() >= RITMO
+            pelo_ritmo += int(ok_m[m])
     # compasso esticado (a nossa gravação tem um trecho a mais ali, que a tablatura não tem): vale o automático
     dm = np.diff(np.array(S[:n_ms + 1])) / np.array([m["len"] or 1.0 for m in tab["tracks"][faixa]["measures"]][:n_ms])   # segundos por semibreve
     # comparado com os compassos em volta: um trecho inteiro mais lento é da música, não é esticado
@@ -506,14 +523,13 @@ def main():
     perto = lambda a, b: np.array([len(b) > 0 and np.min(np.abs(b - x)) <= SNAP for x in a], bool)
     faltava = ~perto(tt[usa], at)
     sobrava = ~perto(at, tt)
-    kick = np.array([n[0] for n in J["notas"][3] if n[1] == 0])
     # compasso em que a tablatura não tem nota (nem nos vizinhos): se o som tem baixo ali, vale o automático
     tem = np.bincount(comp, minlength=n_ms)
     cheio = np.array([tem[max(0, m - 1):m + 2].sum() > 0 for m in range(n_ms)])
     c_de = lambda x: min(n_ms - 1, max(0, bisect.bisect_right(S, x) - 1))
     em_tab = np.array([ok_m[c_de(x)] and cheio[c_de(x)] for x in at], bool)
     sob = at[sobrava & em_tab]
-    print(f"  compassos em que a tablatura vale: {ok_m.sum()} de {n_ms}")
+    print(f"  compassos em que a tablatura vale: {ok_m.sum()} de {n_ms} ({pelo_ritmo} deles pelo ritmo, sem a altura confirmada)")
     print(f"  baixo automático: {len(auto)} notas; faltavam {faltava.sum()} das {usa.sum()} da tablatura "
           f"({100 * faltava.mean():.0f}%); sobravam {len(sob)} que não estão na tablatura, "
           f"{int(perto(sob, kick).sum()) if len(sob) else 0} delas em cima de um bumbo")

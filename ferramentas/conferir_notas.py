@@ -173,7 +173,7 @@ def relatorio(mexidas: dict[str, tuple[dict, dict]], titulo: str, saida=None) ->
         print("Nenhum notas.json mudou.", file=saida)
     elif total:
         print(f"{total} ponto(s) de ATENÇÃO: veja se era para ser assim antes de gravar no git.\n"
-              "Para voltar um arquivo à última gravação: git restore musicas/<pasta>/notas.json", file=saida)
+              "Para voltar um arquivo à última gravação: git m restore musicas/<pasta>/notas.json", file=saida)
     else:
         print("Nada se perdeu.", file=saida)
     return total
@@ -233,7 +233,10 @@ if __name__ != "__main__" and not os.environ.get("QE_CONFERINDO"):
 # ---------------------------------------------------------------- à mão
 
 def _do_git(pasta: str) -> bytes | None:
-    r = subprocess.run(["git", "-C", str(RAIZ), "show", f"HEAD:musicas/{pasta}/notas.json"], capture_output=True)
+    # as músicas têm um git só delas (.git-musicas, fora do GitHub); sem ele, usa o git da pasta
+    dados = RAIZ / ".git-musicas"
+    git = ["git", f"--git-dir={dados}", f"--work-tree={RAIZ}"] if dados.is_dir() else ["git", "-C", str(RAIZ)]
+    r = subprocess.run(git + ["show", f"HEAD:musicas/{pasta}/notas.json"], capture_output=True)
     return r.stdout if r.returncode == 0 else None
 
 

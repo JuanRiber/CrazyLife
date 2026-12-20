@@ -83,7 +83,7 @@ def test_relatorio_conta_os_pontos():
     D["notas"][0] = [n[:6] for n in D["notas"][0]]
     saida = io.StringIO()
     assert C.relatorio({"m": (J, D)}, "t", saida) == 4      # efeitos, pista em 4, pista em 3, 3ª pista
-    assert "ATENÇÃO" in saida.getvalue() and "git restore" in saida.getvalue()
+    assert "ATENÇÃO" in saida.getvalue() and "git m restore" in saida.getvalue()
     saida = io.StringIO()
     assert C.relatorio({"m": (J, copy.deepcopy(J))}, "t", saida) == 0
 

@@ -389,7 +389,7 @@ Ficaram com o baixo automático (nenhuma tablatura bateu): Aerosmith, The Ides o
 
 Toda ferramenta que grava o `notas.json` (as de `ferramentas/` e o `preparar.py`) confere sozinha, quando termina, o arquivo de cada música mexida contra o que ele era quando a ferramenta começou, e mostra o que mudou: os campos de cima do arquivo, quantas notas cada instrumento tem e, campo a campo, quantas notas têm cada coisa (2ª pista do acorde, cauda, efeitos, pista em 4, pista em 3, 3ª pista do acorde). Quem faz é `ferramentas/conferir_notas.py`; a ferramenta só tem a linha `import conferir_notas`. Ela não muda arquivo nenhum.
 
-O que aparece como **ATENÇÃO**: um campo de cima que sumiu (`estilo`, `tablatura`, `emprestadas`), um instrumento que ficou sem notas ou perdeu mais de 30% delas, e um campo das notas que 10 notas ou mais tinham e menos da metade passou a ter. O resto é informação, porque toda ferramenta muda alguma coisa de propósito. Se a ATENÇÃO não era para acontecer: `git restore musicas/<pasta>/notas.json` volta o arquivo à última gravação.
+O que aparece como **ATENÇÃO**: um campo de cima que sumiu (`estilo`, `tablatura`, `emprestadas`), um instrumento que ficou sem notas ou perdeu mais de 30% delas, e um campo das notas que 10 notas ou mais tinham e menos da metade passou a ter. O resto é informação, porque toda ferramenta muda alguma coisa de propósito. Se a ATENÇÃO não era para acontecer: `git m restore musicas/<pasta>/notas.json` volta o arquivo à última gravação (veja "Histórico (git)").
 
 À mão, contra a última gravação do git ou contra uma cópia (sai com código 1 se houver ATENÇÃO):
 
@@ -405,15 +405,23 @@ Ferramenta nova que grave o `notas.json` precisa da mesma linha, `import conferi
 
 ## Histórico (git)
 
-Desde 20/12/2026 a pasta é um repositório git, só neste computador (não vai para a internet). Ele guarda o jogo, as ferramentas, o DOWNloader, as notas (`notas.json`, `lista.json`, `nomes.json`) e as tablaturas. **Não guarda o som** (os MP3 e as faixas separadas), nem os programas instalados (`.venv*`) e a pasta `vendor`: a lista está no `.gitignore`. Para o som, mantenha uma cópia à parte.
+Desde 20/12/2026 a pasta tem dois repositórios git:
 
-- Gravar o estado de agora: `git add -A` e depois `git commit -m "o que mudou"`.
-- Ver o que mudou desde a última gravação: `git status` e `git diff`.
-- Ver as gravações: `git log --oneline`.
-- Voltar um arquivo ao que estava na última gravação: `git restore <arquivo>`.
+- **O do jogo** (`.git`), que também está no GitHub: o jogo, as ferramentas, o DOWNloader, os testes e a documentação.
+- **O das músicas** (`.git-musicas`), só neste computador: as pastas `musicas/` (notas, `lista.json`, `nomes.json`) e `partituras/` (as tablaturas). Esse material é de terceiros (as músicas e as tablaturas têm autor), por isso não vai para o GitHub. O git do jogo ignora essas duas pastas.
+
+Nenhum dos dois guarda o som (os MP3 e as faixas separadas), nem os programas instalados (`.venv*`) e a pasta `vendor`: a lista está no `.gitignore`. Para o som e para o `.git-musicas`, mantenha uma cópia à parte.
+
+No git das músicas, os comandos são os mesmos com `git m` no lugar de `git`. O atalho `m` está na configuração local deste repositório; noutro computador, crie com `git config alias.m '!git --git-dir="$(git rev-parse --show-toplevel)/.git-musicas" --work-tree="$(git rev-parse --show-toplevel)"'`.
+
+- Gravar o estado de agora: `git add -A` e depois `git commit -m "o que mudou"` (músicas: `git m add -A` e `git m commit -m "…"`).
+- Ver o que mudou desde a última gravação: `git status` e `git diff` (ou `git m status`).
+- Ver as gravações: `git log --oneline` (ou `git m log --oneline`).
+- Voltar um arquivo ao que estava na última gravação: `git restore <arquivo>` (notas: `git m restore musicas/<pasta>/notas.json`).
 - Ver um arquivo como era numa gravação antiga: `git show <gravação>:<arquivo>`.
+- Mandar o jogo para o GitHub: `git push`. As músicas não vão.
 
-As cópias antigas do jogo (`index.antes-*.html`, `jogar.antes-*.command` e `preparar.antes-*.py`) saíram da pasta em 20/12/2026 e estão na primeira gravação, `8238b4c`. Para ver quais são: `git show --stat --oneline 8238b4c -- "*antes-*"`. Para trazer uma de volta: `git restore --source=8238b4c index.antes-visual.html`. Daqui para a frente, grave antes de mexer no jogo em vez de copiar o arquivo. As `notas.antes-*.json` continuam na pasta das músicas, e as ferramentas ainda criam essas.
+As cópias antigas do jogo (`index.antes-*.html`, `jogar.antes-*.command` e `preparar.antes-*.py`) saíram da pasta em 20/12/2026 e estão na primeira gravação, `239c954`. Para ver quais são: `git show --stat --oneline 239c954 -- "*antes-*"`. Para trazer uma de volta: `git restore --source=239c954 index.antes-visual.html`. Daqui para a frente, grave antes de mexer no jogo em vez de copiar o arquivo. As `notas.antes-*.json` continuam na pasta das músicas, e as ferramentas ainda criam essas.
 
 ## Pastas
 

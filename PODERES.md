@@ -38,6 +38,8 @@ Cada instrumento sorteia entre estas:
 | Teclado | **Sustain**: quem estava mudo volta ao som, e os próximos 2 erros de cada pessoa são perdoados (não quebram a sequência) | **Harmonia**: por 12 s, cada acerto do time enche um pouco da barra (até 3/4 de um poder) |
 | Bateria | **Contagem**: a Sintonia do time liga na hora por 12 s | **Virada**: cada pessoa do time ganha +10 na sequência na hora (o multiplicador sobe junto) |
 
+**Salvar o colega (só na Banda):** qualquer ajuda, ao ser solta, também socorre os colegas que estão com o medidor no vermelho: o medidor volta à metade, o som liga e os próximos 2 erros são perdoados. Detalhes em "Salvar o colega" no [LEIAME.md](LEIAME.md).
+
 ### Ataques (time rival, só no Duelo)
 
 | Instrumento | Ataque 1 | Ataque 2 |

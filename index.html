@@ -1034,6 +1034,17 @@ function rotateQ(p){const e=TF[p.team],pt=performance.now();if(!e||e.q.length<2)
  e.q.push(e.q.shift());p.pop={t:'Próximo: '+pwName(e.q[0]),c:'#bfeaff',b:pt};sfx('frase')}
 let PWTIP=true;try{PWTIP=!localStorage.getItem('qe-usou-poder')}catch{}
 function usedPower(){if(!PWTIP||TUT)return;PWTIP=false;try{localStorage.setItem('qe-usou-poder','1')}catch{}}
+// Salvar o colega (só na Banda, com duas pessoas ou mais). Quem está com o medidor abaixo de PERIGO está em perigo (a pista pisca em vermelho).
+// Quando alguém do time solta um poder de ajuda, cada colega em perigo volta com o medidor na metade e SALVA_ERROS erros perdoados.
+// Não muda pontos. Conta para a linha "Colegas salvos" e para a faixa "Anjo da guarda" na tela final.
+const PERIGO=25,SALVA_ERROS=2,nomeP=q=>q.quem||q.ins.name;
+function avisa(q,t,c){q.aviso={t,c,b:performance.now()}}
+function salvar(p){if(duel||TUT)return;const pt=performance.now(),sv=players.filter(q=>q.joined&&!q.bot&&q!==p&&q.team===p.team&&q.meter<PERIGO);if(!sv.length)return;
+ for(const q of sv){q.meter=Math.max(q.meter,50);q.shield=Math.max(q.shield,SALVA_ERROS);setOn(q,true);avisa(q,nomeP(p)+' te salvou!','#9fe0ff')}
+ p.salvou+=sv.length;avisa(p,'Você salvou '+(sv.length>1?sv.length+' colegas':nomeP(sv[0]))+'!','#9fe0ff');cheer(.5)}
+// alguém acabou de entrar em perigo: se o time tem uma ajuda na fila, os colegas são avisados (no máximo a cada 20 s por pessoa)
+function perigo(p,antes){if(duel||TUT||p.bot||!(antes>=PERIGO&&p.meter<PERIGO))return;const now=songNow(),e=TF[p.team];if(now-p.avisoT<20||!e||!e.q.some(it=>!it.atk))return;
+ const cs=players.filter(q=>q.joined&&!q.bot&&q!==p&&q.team===p.team);if(!cs.length)return;p.avisoT=now;for(const q of cs)avisa(q,nomeP(p)+' precisa de ajuda','#ffb08a')}
 function usePower(p){if(state!=='play')return;
  const now=songNow(),t=p.team,e=TF[t],pt=performance.now(),say=(x,c)=>{p.pop={t:x,c:c||'#ffe08a',b:pt}};
  if(e.inc){   // defesa: abafar o ataque que está chegando, gastando o primeiro poder da fila
@@ -1051,7 +1062,7 @@ function usePower(p){if(state!=='play')return;
  if(id==='sustain')for(const q of tm){q.shield=H.t;setOn(q,true)}
  else if(id==='virada')for(const q of tm){q.streak+=10;q.max=Math.max(q.max,q.streak);q.mult=Math.min(4,1+Math.floor(q.streak/10));setOn(q,true)}
  else{e.h[id]=now+H.t;if(id==='harm')e.harmLeft=HARM_MAX}
- e.burst={id,b:pt};say(H.n+'!');teamMsg(t,H.n+': '+H.d,'#9fe0ff');sfx(id);
+ e.burst={id,b:pt};say(H.n+'!');teamMsg(t,H.n+': '+H.d,'#9fe0ff');sfx(id);salvar(p);
  if(TUT&&C.tut==='poder')TUT.endAt=now+6}   // no tutorial, o passo acaba 6 s depois de soltar o poder
 // ---------- sons dos poderes ----------
 // Todos sintetizados na hora, sem arquivos, com as mesmas peças dos instrumentos: tone (oscilador com queda), noise (ruído filtrado) e drum.
@@ -1245,7 +1256,7 @@ function faixas(L,duelo){const out={};if(L.length<2)return out;
  if(duelo){for(const t of[0,1]){const tm=L.filter(p=>p.team===t);if(tm.length>1)out[top(tm).id]='Destaque do time'}}else out[top(L).id]='Destaque da noite';
  const half=p=>p.notes>0&&p.hits>=p.notes/2;
  const A=[['Mais preciso',p=>p.notes?p.hits/p.notes:null,1],['Maior sequência',p=>p.max>0?p.max:null,1],['Só Perfeitos',p=>half(p)?p.perf/p.hits:null,1],
-  ['Mão firme',p=>half(p)?p.over:null,-1],['Mestre dos poderes',p=>p.pw>=1?p.pw:null,1],['Rei do solo',p=>p.solo!=null&&p.solo>=.8?p.solo:null,1]];
+  ['Mão firme',p=>half(p)?p.over:null,-1],['Mestre dos poderes',p=>p.pw>=1?p.pw:null,1],['Rei do solo',p=>p.solo!=null&&p.solo>=.8?p.solo:null,1],['Anjo da guarda',p=>p.salvou>=1?p.salvou:null,1]];
  if(duelo)A.push(['Muralha',p=>p.abaf>=1?p.abaf:null,1]);
  const won={};
  for(const[label,f,dir]of A){const c=L.map(p=>({p,v:f(p)})).filter(x=>x.v!=null).sort((a,b)=>dir*(b.v-a.v));if(!c.length)continue;
@@ -1585,7 +1596,7 @@ async function startShow(tc){previaStop();if(tc)TR=null;RATE=TR?TR.rate:1;SEEK=T
  TF=[newTF(),newTF()];
  if(tc&&tc.tut==='poder')TF[TUT.p.team].q.push({id:P_HELP[TUT.p.i].find(id=>HELPS[id].t>=10),atk:0});   // o passo do poder já começa com um na fila
  LEND=!tc&&C.prepared&&C.lend&&!players.some(q=>q.joined&&q.i===2)?C.lend.trechos:[];lendG={z:null,v:.85};
- for(const p of players){Object.assign(p,{score:0,base:0,acc:0,streak:0,max:0,mult:1,meter:60,hits:0,perf:0,miss:0,over:0,ptr:0,on:true,fx:[],pop:null,held:[0,0,0,0,0],holds:[],shield:0,pw:null,pwUsed:0,nh:0,na:0,abaf:0,tn:0,ts:0,tk:[],rec:null,botNext:12,botInc:null});
+ for(const p of players){Object.assign(p,{score:0,base:0,acc:0,streak:0,max:0,mult:1,meter:60,hits:0,perf:0,miss:0,over:0,ptr:0,on:true,fx:[],pop:null,held:[0,0,0,0,0],holds:[],shield:0,salvou:0,aviso:null,avisoT:-99,pw:null,pwUsed:0,nh:0,na:0,abaf:0,tn:0,ts:0,tk:[],rec:null,botNext:12,botInc:null});
   p.notes=tc?(p===TUT.p?tc.notes.map(n=>({...n,done:0,hit:0})):[]):p.joined&&!semTecl(p)?fold4(chartFor(p.i,DIFF[p.diff].tier,nlOf(p)),nlOf(p)):[];if(LEND.length&&p.i===0&&p.joined)p.notes=[...p.notes,...lendNotes(p)].sort((a,b)=>a.t-b.t);p.solos=soloSetup(p);p.soloMsg=null;p.pre=new Float64Array(p.notes.length+1);p.maxS=maxScore(p.notes);p.accMax=accScore(p.notes,p.pre);if(p.bot&&p.joined)for(const n of p.notes)n.bh=Math.random()<BOTA[p.bot];   // quais notas o rival vai acertar
   if(TR)for(const n of p.notes)if(n.t<TR.a)n.done=n.hit=1;   // treino: o que vem antes do trecho não conta nem aparece
   if(p.notes.length&&!tc&&!TR)markPhrases(p);if(semTecl(p)||!players.some(q=>q.joined&&q.i===p.i))buses[p.i].gain.value=.85}
@@ -1636,7 +1647,7 @@ function press(p,l,et){
  }else{
   p.over++;noise(ac.currentTime,.07,'lowpass',420,.35,master);
   if(p.shield){p.shield--;p.pop={t:'Perdoado',c:'#fff6d8',b:pt};return}
-  p.streak=0;p.mult=1;p.meter=Math.max(0,p.meter-2);setOn(p,false);
+  p.streak=0;p.mult=1;{const m0=p.meter;p.meter=Math.max(0,m0-2);perigo(p,m0)}setOn(p,false);
   p.pop={t:'Fora',c:'#ff8f8f',b:pt};
  }
 }
@@ -1656,7 +1667,7 @@ function release(p,l){p.held[l]=0;if(state!=='play')return;const now=songNow();f
 // Pontos de quem segura: 50 por segundo, vezes o multiplicador (e em dobro com a banda, ou o time, toda em sequência).
 function holdPts(p,n,now){const e=Math.min(now,n.t+n.d);if(e>n.hs){p.score+=(e-n.hs)*50*multOf(p,now)*boost(p,now);p.base+=(e-n.hs)*50*p.mult;p.acc+=(e-n.hs)*50;n.hs=e}}
 function miss(p){if(p.shield){p.shield--;p.miss++;p.pop={t:'Perdoado',c:'#fff6d8',b:performance.now()};return}
- p.streak=0;p.mult=1;p.miss++;p.meter=Math.max(0,p.meter-5);setOn(p,false);p.pop={t:'Errou',c:'#ff8f8f',b:performance.now()}}
+ p.streak=0;p.mult=1;p.miss++;{const m0=p.meter;p.meter=Math.max(0,m0-5);perigo(p,m0)}setOn(p,false);p.pop={t:'Errou',c:'#ff8f8f',b:performance.now()}}
 function update(){
  const now=songNow();updateLend(now);
  for(const p of players){if(!p.joined)continue;
@@ -2058,6 +2069,8 @@ function drawHwy0(p,now,pt,mic){const NL=nlOf(p);
   g.strokeStyle='rgba(0,0,0,.75)';g.lineWidth=5;g.lineJoin='round';g.strokeText(p.pop.t,cx,hitY-r*2.3-a*16);drawText(textSprite(g.font,p.pop.t,p.pop.c,p.pop.c,10),cx,hitY-r*2.3-a*16,.5,'base',RM?1:1+.25*Math.max(0,1-a*5));g.globalAlpha=1}
  // trecho emprestado: avisa quem toca guitarra que agora é a melodia
  if(state==='play'&&lendZ&&now>lendZ[0]-1.5&&now<lendZ[0]+1){g.font=`700 ${Math.max(14,w*.06)|0}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=4;g.lineJoin='round';g.strokeStyle='rgba(0,0,0,.75)';const ly=ty+(hitY-ty)*.2;g.strokeText('Agora: '+lendZ[3],cx,ly,w-16);g.fillStyle=INST[2].color;g.fillText('Agora: '+lendZ[3],cx,ly,w-16)}
+ // salvar o colega: "Bela precisa de ajuda", "Juan te salvou!", "Você salvou Bela!"
+ if(state==='play'&&p.aviso&&pt-p.aviso.b<2800){g.globalAlpha=Math.min(1,(2800-(pt-p.aviso.b))/400);g.font=`700 ${Math.max(15,w*.065)|0}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=4;g.lineJoin='round';g.strokeStyle='rgba(0,0,0,.8)';const ay=ty+(hitY-ty)*.46;g.strokeText(p.aviso.t,cx,ay,w-16);g.fillStyle=p.aviso.c;g.fillText(p.aviso.t,cx,ay,w-16);g.globalAlpha=1}
  // solo: contagem antes, o acerto enquanto dura e o carimbo no fim (com grito da plateia a partir de 90%)
  if(state==='play'&&p.solos&&p.solos.length){let txt='';
   for(const z of p.solos)if(!z.fim&&now>z.b+.4){z.fim=true;const h=z.ns.filter(x=>x.hit).length;p.soloMsg={t:h===z.ns.length?'Solo perfeito!':`Solo: ${Math.round(100*h/z.ns.length)}%`,b:performance.now()};if(h>=.9*z.ns.length)cheer(.7)}
@@ -2292,7 +2305,7 @@ function resCard(p,ribbon){const acc=p.notes.length?p.hits/p.notes.length:0,st=s
  const recH=!rc?'':rc.first?'<div class="recn new">Primeiro registro</div>':(rc.newA||rc.newP)?`<div class="recn new">${p.quem?'Recorde da casa!':'Recorde novo!'}<small>antes: ${[rc.newA?pct(rc.prevA)+' de acerto':'',rc.newP?fmt(rc.prevP)+' pontos':''].filter(Boolean).join(' · ')}</small></div>`
   :`<div class="recn"><small>Recorde${p.quem?' da casa':''}: ${pct(rc.rec.a)} de acerto${REC[recKeyOf(songIdx)]&&(REC[recKeyOf(songIdx)][p.ins.id+':'+p.diff]||{}).por?' ('+esc(REC[recKeyOf(songIdx)][p.ins.id+':'+p.diff].por)+')':''} · ${fmt(rc.rec[duel?'d':'s'])} pontos</small></div>`;
  return`<div class="rc" style="--c:${p.ins.color}">${ribbon?`<span class="ribbon">${ribbon}</span>`:''}<h3>${p.quem?esc(p.quem)+' · ':''}${p.ins.name}${p.bot?' · rival do jogo':''}</h3><div class="sc">${fmt(duel?duelPts(p):p.score)}</div>${duel?'<div class="lb">pontos de duelo</div>':''}<div class="stars" aria-label="${st} de 5 estrelas">${starTxt(st)}</div>${showPerfeito(p)?'<div class="fc">Show perfeito! Nenhuma nota perdida.</div>':''}${recH}${pesH}
-  <dl><dt>Acertos</dt><dd>${Math.round(acc*100)}%</dd>${duel?`<dt>Pontos do jogo</dt><dd>${fmt(p.score)}</dd>`:''}<dt>Maior sequência</dt><dd>${p.max}</dd><dt>Perfeitos</dt><dd>${p.perf}</dd>${soloDe(p)!=null?`<dt>Solos</dt><dd>${Math.round(soloDe(p)*100)}%</dd>`:''}<dt>Notas perdidas</dt><dd>${p.miss}</dd><dt>Toques fora</dt><dd>${p.over}</dd><dt>Poderes usados</dt><dd>${p.pwUsed||0}</dd><dt>Tempo, em média</dt><dd>${tempoTxt(avg)}</dd><dt>Dificuldade</dt><dd>${DIFF[p.diff].n}</dd></dl>${trechosHtml(p)}${foraDoTempo(p)?'<p class="dica">Vale refazer a calibração.</p>':''}</div>`}
+  <dl><dt>Acertos</dt><dd>${Math.round(acc*100)}%</dd>${duel?`<dt>Pontos do jogo</dt><dd>${fmt(p.score)}</dd>`:''}<dt>Maior sequência</dt><dd>${p.max}</dd><dt>Perfeitos</dt><dd>${p.perf}</dd>${soloDe(p)!=null?`<dt>Solos</dt><dd>${Math.round(soloDe(p)*100)}%</dd>`:''}${p.salvou?`<dt>Colegas salvos</dt><dd>${p.salvou}</dd>`:''}<dt>Notas perdidas</dt><dd>${p.miss}</dd><dt>Toques fora</dt><dd>${p.over}</dd><dt>Poderes usados</dt><dd>${p.pwUsed||0}</dd><dt>Tempo, em média</dt><dd>${tempoTxt(avg)}</dd><dt>Dificuldade</dt><dd>${DIFF[p.diff].n}</dd></dl>${trechosHtml(p)}${foraDoTempo(p)?'<p class="dica">Vale refazer a calibração.</p>':''}</div>`}
 function finish(){if(TUT){tutEval();return}state='end';
  const hum=players.filter(p=>p.joined),fora=hum.some(foraDoTempo),fd=hum.filter(foraDoTempo).map(tempoMed),desv=fd.length?Math.round(fd.reduce((a,b)=>a+b,0)/fd.length*200)*5:0,desvTxt=Math.abs(desv)+' ms '+(desv<0?'adiantado':'atrasado');
  const F=FESTA.run&&!TR?FESTA.run:null,flast=F&&F.i>=F.list.length-1;
@@ -2317,7 +2330,7 @@ function finish(){if(TUT){tutEval();return}state='end';
  const extra=(casaMsg?`<p class="bis">${esc(casaMsg)}</p>`:'')+(bisK>=0?`<p class="bis">O público pede bis!</p><div class="row"><button class="big" id="bisgo">Tocar o bis: ${esc(PREP[bisK].m.nome||PREP[bisK].m.titulo)}</button></div>`:'');
  if(F)F.res.push(festaRes(hum));
  const frow=F?`<p class="bis">Festa: música ${F.i+1} de ${F.list.length}</p><div class="row"><button class="big" id="again">${flast?'Ver o placar da festa':'Próxima: '+esc(nomeOf(F.list[F.i+1]))}</button><button class="ghost" id="back">${flast?'Voltar ao camarim':'Encerrar a festa'}</button></div>${flast?'':'<p id="fcont"></p>'}`:'';
- const FXA=faixas(hum.filter(p=>!p.bot).map(p=>({id:p.s,team:p.team,pts:duel?duelPts(p):p.score,hits:p.hits,notes:p.notes.length,max:p.max,perf:p.perf,over:p.over,pw:p.pwUsed||0,abaf:p.abaf||0,solo:soloDe(p)})),duel);
+ const FXA=faixas(hum.filter(p=>!p.bot).map(p=>({id:p.s,team:p.team,pts:duel?duelPts(p):p.score,hits:p.hits,notes:p.notes.length,max:p.max,perf:p.perf,over:p.over,pw:p.pwUsed||0,abaf:p.abaf||0,solo:soloDe(p),salvou:p.salvou||0})),duel);
  if(duel){const pts=[0,1].map(t=>Math.round(teamPts(t))),w=pts[0]===pts[1]?-1:pts[0]>pts[1]?0:1;
   overlay(`<div class="panel"><h2>${w<0?'Empate!':esc(TEAMS[w].n)+' venceu!'}</h2>
    <p class="win">${TEAMS.map((t,k)=>`<b style="--tc:${t.c}">${esc(t.n)} ${fmt(pts[k])}</b>`).join(' x ')}</p><p>${esc(song.title)}</p>${extra}

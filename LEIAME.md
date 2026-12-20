@@ -145,9 +145,21 @@ Em cada acerto que não é Perfeito, o texto diz o lado: "Boa · cedo" ou "Ok ·
 Com duas pessoas ou mais, cada uma pode sair com uma faixa (no máximo uma por pessoa):
 
 - **Destaque da noite** (Banda) ou **Destaque do time** (Duelo, em time com mais de uma pessoa): mais pontos.
-- **Mais preciso**, **Maior sequência**, **Só Perfeitos** (maior parte dos acertos em Perfeito), **Mão firme** (menos toques fora), **Mestre dos poderes** (mais poderes usados), **Rei do solo** (melhor acerto nos solos, com 80% ou mais) e, no Duelo, **Muralha** (mais ataques abafados).
+- **Mais preciso**, **Maior sequência**, **Só Perfeitos** (maior parte dos acertos em Perfeito), **Mão firme** (menos toques fora), **Mestre dos poderes** (mais poderes usados), **Rei do solo** (melhor acerto nos solos, com 80% ou mais), **Anjo da guarda** (quem mais salvou colegas, na Banda) e, no Duelo, **Muralha** (mais ataques abafados).
 
 Cada faixa só sai para quem foi de fato o melhor do palco naquele critério, sozinho na frente; ela não desce para o segundo colocado. Quem ganha mais de uma fica com a de maior folga.
+
+### Salvar o colega (Banda)
+
+Na Banda, com duas pessoas ou mais, soltar um poder também socorre quem está mal:
+
+- **Em perigo:** quem está com o medidor de rock no vermelho (abaixo de 25), com a pista piscando.
+- **O socorro:** quando alguém solta qualquer poder de ajuda, cada colega em perigo volta com o medidor na metade, com o som ligado e com 2 erros perdoados.
+- **Na pista:** quem foi salvo vê "Juan te salvou!", e quem salvou vê "Você salvou Bela!". Sem nome escolhido no camarim, aparece o instrumento.
+- **Pedido de ajuda:** quando alguém entra em perigo e a banda tem um poder na fila, a pista dos colegas mostra "Bela precisa de ajuda" (no máximo a cada 20 segundos por pessoa).
+- **Na tela final:** a linha "Colegas salvos" e a faixa **Anjo da guarda**.
+
+Ninguém é punido a mais e os pontos não mudam. No Duelo, no tutorial e tocando sozinho nada disso acontece.
 
 ### Solo em destaque
 

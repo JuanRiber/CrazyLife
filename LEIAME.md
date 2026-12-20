@@ -77,12 +77,20 @@ Várias músicas seguidas, sem voltar ao camarim, com placar somado no fim.
 
 ### Turnê
 
-Em "Escolha a música", o botão **Turnê** mostra as músicas preparadas em ordem de dificuldade (notas por segundo), divididas em casas de show de 5: Garagem do vizinho, Bar da esquina, Festa da faculdade, Teatro da cidade, Festival de verão e Estádio lotado.
+Em "Escolha a música", o botão **Turnê** mostra as músicas preparadas em ordem de dificuldade (notas por segundo), divididas em casas de show de 5: Garagem do vizinho, Bar da esquina, Festa da faculdade, Clube do bairro, Teatro da cidade, Rádio ao vivo, Casa de shows, Festival de verão, Ginásio lotado, Estádio lotado e Turnê mundial. Com mais músicas, as casas seguintes aparecem como "Casa 12", "Casa 13".
 
-- Todas as músicas já estão liberadas: as casas só agrupam as músicas e mostram quantas já têm 3 estrelas ou mais.
-- A última música de cada casa é o **bis**.
+**A turnê tem progresso de verdade (20/12/2026).** Na vista Turnê:
+
+- A última música de cada casa é o **bis**. Ele fica trancado até 3 das outras músicas da casa terem 3 estrelas ou mais; o cartão diz quantas faltam.
+- A casa seguinte abre quando a anterior está **completa**: as 3 músicas e o bis com 3 estrelas ou mais. Casa fechada aparece apagada, com cadeado, e diz qual casa falta completar.
+- No alto, uma barra mostra quantas casas estão completas.
+- Valem as estrelas da casa (o melhor resultado da música, em qualquer instrumento e dificuldade). Os recordes que já existiam contam.
 - Quando um show libera o bis, a tela final mostra "O público pede bis!" com um botão que carrega o bis e começa sozinho.
-- A turnê é só um jeito de ver a lista. O progresso vem dos recordes, então apagar os recordes zera a turnê.
+- "Sortear 3", do Modo Festa, só sorteia músicas abertas quando a vista é a Turnê; o controle também pula as trancadas.
+
+**Nada fica trancado na vista Todas**: lá qualquer música pode ser tocada a qualquer hora, e o resultado conta para a turnê. Para tocar a turnê sem ordem, marque **Liberar a turnê inteira** em "Controles e ajustes" (`qe-turne-livre`).
+
+Até 20/12/2026 as casas só agrupavam as músicas (as travas tinham sido tiradas); voltaram a pedido, só nessa vista. O progresso vem dos recordes, então apagar os recordes zera a turnê. Testado no jogo aberto com recordes de teste: tudo fechado menos a primeira casa, bis abrindo com 3 músicas, a segunda casa abrindo com o bis, a caixa liberando as 53 músicas e a vista Todas sem nenhuma trancada. Não foi testado com o controle nem ganhando as estrelas num show de verdade.
 
 ### Show perfeito, plateia e velocidade das notas
 

@@ -137,6 +137,7 @@ h2{font:400 34px/1.1 'New Rocker',Impact,serif;margin:56px 0 16px;background:var
 .casa{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin:18px 0 2px;font:400 26px/1.1 'New Rocker',Impact,serif;color:var(--tung)}
 .casa:first-child{margin-top:0}.casa span{font:600 15px 'Barlow Condensed',sans-serif;color:var(--mute)}.casa.fechada{color:#6b707a}
 .song:disabled{opacity:.42;cursor:not-allowed}
+.tprog{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 4px;font:600 16px 'Barlow Condensed',sans-serif;color:var(--tung)}.tprog i{flex:1 1 160px;height:8px;border-radius:4px;background:#2a2c33;overflow:hidden}.tprog b{display:block;height:100%;background:var(--tung)}
 .festa{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:4px 0 12px;padding:10px 14px;border-radius:10px;background:rgba(255,140,40,.08);box-shadow:inset 0 0 0 1px rgba(255,160,60,.4);font:600 17px 'Barlow Condensed',sans-serif}
 .festa[hidden]{display:none}.festa b{color:var(--tung)}.festa span{flex:1 1 300px}
 .song .fn{position:absolute;top:-9px;left:-9px;min-width:28px;height:28px;padding:0 6px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(#ffb43c,#ff6a13);color:#1a0800;font:700 16px 'Barlow Condensed',sans-serif;box-shadow:0 0 0 2px #000}
@@ -291,6 +292,8 @@ details p{margin:6px 0 10px}
   <p>Notas mais rápidas ficam mais espaçadas na pista: ajuda a ler trechos cheios. O momento de apertar não muda.</p>
   <label class="chk"><input type="checkbox" id="marc"> Mostrar adiantado/atrasado em cada acerto</label>
   <p>Se você acerta sempre um pouco atrasado, aumente o atraso do som. Se as notas cruzam a linha depois do som, aumente o atraso da tela. O jeito mais fácil é medir: <button class="ghost" id="calib">Calibrar som e tela</button></p>
+  <label class="chk"><input type="checkbox" id="tlivre"> Liberar a turnê inteira</label>
+  <p>Na vista Turnê, cada casa de show abre quando a anterior está completa, e o bis abre com 3 músicas da casa com 3 estrelas ou mais. Marque para tocar qualquer música da turnê sem essa ordem. Na vista Todas, nada fica trancado.</p>
   <label class="chk"><input type="checkbox" id="somint"> Abrir a música inteira na memória (jeito antigo)</label>
   <p>Desligado, o jogo abre o som aos poucos e usa bem menos memória (numa música de 4 minutos, cerca de 240 MB em vez de 630 MB), o que ajuda num computador com pouca memória. Ligue só se ouvir alguma falha no som.</p>
   <p>Os recordes ficam guardados neste navegador e no arquivo recordes.json, na pasta do jogo (abrindo pelo jogar.command). <button class="ghost" id="delrec">Apagar recordes</button></p>
@@ -1206,9 +1209,14 @@ function recLine(key){const b=key&&bestOf(REC[key]);if(!b)return'';const ins=INS
 const showPerfeito=p=>p.notes.length>0&&p.hits===p.notes.length&&p.over===0;
 // ---------- turnê ----------
 // As músicas preparadas em ordem de dificuldade (notas por segundo, "dens" no lista.json), em casas de show de 5. A última de cada casa é o bis:
-// fica "liberado" quando 3 das outras têm 3 estrelas ou mais. Nada fica trancado: as casas só agrupam as músicas e mostram o progresso.
-// É só um jeito de ver a lista: em "Todas", nada fica trancado. Função sem tela, para testar.
-const CASAS=['Garagem do vizinho','Bar da esquina','Festa da faculdade','Teatro da cidade','Festival de verão','Estádio lotado'];
+// fica liberado quando 3 das outras têm 3 estrelas ou mais, e a casa seguinte abre quando a anterior está completa (as 3 e o bis).
+// As travas valem só na vista Turnê (desde 20/12/2026): em "Todas", nada fica trancado, e a caixa "Liberar a turnê inteira" (TLIVRE)
+// desliga as travas. O progresso vem dos recordes da casa. Função sem tela, para testar.
+const CASAS=['Garagem do vizinho','Bar da esquina','Festa da faculdade','Clube do bairro','Teatro da cidade','Rádio ao vivo','Casa de shows','Festival de verão','Ginásio lotado','Estádio lotado','Turnê mundial'];
+let TLIVRE=false;try{TLIVRE=localStorage.getItem('qe-turne-livre')==='1'}catch{}
+// As músicas trancadas agora (índices de PREP): só na vista Turnê e com as travas ligadas.
+function turneTrancadas(){const out=new Set();if(VISTA!=='turne'||TLIVRE)return out;
+ for(const c of turne(PREP.map(pr=>pr.m),REC)){if(!c.aberta)c.songs.forEach(x=>out.add(x));if(c.bis!=null&&!c.bisLivre)out.add(c.bis)}return out}
 function turne(lista,rec,size=5){const ord=lista.map((m,k)=>k).sort((a,b)=>(lista[a].dens||0)-(lista[b].dens||0)||a-b),out=[];
  const ok=k=>{const b=bestOf(rec[lista[k].pasta]);return!!b&&b.st>=3};let aberta=true;
  for(let i=0;i<ord.length;i+=size){let g=ord.slice(i,i+size);if(ord.length-(i+size)>0&&ord.length-(i+size)<3){g=ord.slice(i);i=ord.length}   // um resto de 1 ou 2 músicas entra na última casa
@@ -1313,10 +1321,13 @@ function ordenar(lista,ord,fav,rec){const A=m=>norm(m.artista||m.nome||m.titulo)
  return lista.map((m,k)=>k).sort((x,y)=>(fav.has(lista[y].pasta)-fav.has(lista[x].pasta))||cmp(lista[x],lista[y]))}
 let VISTA='todas';try{if(localStorage.getItem('qe-vista')==='turne')VISTA='turne'}catch{}
 function prepCard(k,selo,lock){const pr=PREP[k],m=pr.m;
- return`<button class="song" data-s="${PI0+k}" aria-pressed="${songIdx===PI0+k}"${lock?' disabled':''}>${fBadge(m.pasta)}<b>${prepName(m)}</b><span>${lock?'Trancada':pr.st?esc(pr.st):prepLine(m)}</span>${insIcons(m.semTeclado,m.origem==='parte'?m.daTab:null,m.voz,m.inst)}${recLine(m.pasta)}${selo?`<i class="selo">${selo}</i>`:''}${favBtn(m.pasta)}</button>`}
-function renderTurne(){const T=turne(PREP.map(pr=>pr.m),REC);
- renderFesta();$('#songs').innerHTML=T.length?T.map((c,k)=>`<h3 class="casa">${k+1}. ${casaNome(k)}<span>${c.completa?'Casa completa':`${c.feitas} de ${c.songs.length} com 3 estrelas ou mais`}</span></h3>`
-   +c.songs.map(x=>prepCard(x,'')).join('')+(c.bis==null?'':prepCard(c.bis,'Bis'))).join(''):'<p class="vazio">A turnê usa as músicas preparadas. Coloque músicas na pasta entrada e rode o preparar.</p>'}
+ return`<button class="song" data-s="${PI0+k}" aria-pressed="${songIdx===PI0+k}"${lock?' disabled':''}>${fBadge(m.pasta)}<b>${prepName(m)}</b><span>${lock?(typeof lock==='string'?lock:'Trancada'):pr.st?esc(pr.st):prepLine(m)}</span>${insIcons(m.semTeclado,m.origem==='parte'?m.daTab:null,m.voz,m.inst)}${recLine(m.pasta)}${selo?`<i class="selo">${selo}</i>`:''}${favBtn(m.pasta)}</button>`}
+function renderTurne(){const T=turne(PREP.map(pr=>pr.m),REC),feitas=T.filter(c=>c.completa).length;
+ // casa fechada: a anterior ainda não está completa. O bis de uma casa aberta fica trancado até 3 das outras terem 3 estrelas.
+ const casa=(c,k)=>{const fech=!c.aberta&&!TLIVRE,falta=c.precisa-c.feitas,bisLock=fech?'Trancada':!c.bisLivre&&!TLIVRE?`Trancada: falta${falta>1?'m':''} ${falta} com 3 estrelas`:'';
+  return`<h3 class="casa${fech?' fechada':''}">${fech?'🔒 ':''}${k+1}. ${casaNome(k)}<span>${c.completa?'Casa completa ★':fech?`Complete ${casaNome(k-1)} para abrir`:`${c.feitas} de ${c.songs.length} com 3 estrelas ou mais`+(c.bis!=null&&c.bisLivre?' · falta o bis':'')}</span></h3>`
+   +c.songs.map(x=>prepCard(x,'',fech)).join('')+(c.bis==null?'':prepCard(c.bis,'Bis',bisLock))};
+ renderFesta();$('#songs').innerHTML=T.length?`<p class="tprog"><span>Turnê: ${feitas} de ${T.length} casas completas${TLIVRE?' · tudo liberado':''}</span><i><b style="width:${Math.round(100*feitas/T.length)}%"></b></i></p>`+T.map(casa).join(''):'<p class="vazio">A turnê usa as músicas preparadas. Coloque músicas na pasta entrada e rode o preparar.</p>'}
 function renderVista(){document.querySelectorAll('#vista button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===VISTA)));const t=VISTA==='turne';
  $('#busca').hidden=t;$('#ordem').parentElement.hidden=t;$('#sofav').parentElement.hidden=t}
 function renderSongs(){if(VISTA==='turne'){renderTurne();return}const q=norm($('#busca').value.trim()),so=$('#sofav').checked,ok=(key,txt)=>(!q||norm(txt).includes(q))&&(!so||FAV.has(key));
@@ -1371,7 +1382,7 @@ function festaIds(){return FESTA.list.map(festaIdx).filter(i=>i>=0)}
 function festaSave(){try{localStorage.setItem('qe-festa',JSON.stringify(FESTA.list))}catch{}}
 function festaToggle(i){const k=keyOfIdx(i),j=FESTA.list.indexOf(k);if(j>=0)FESTA.list.splice(j,1);else if(FESTA.list.length<FMAX)FESTA.list.push(k);
  else{hint(`A festa tem no máximo ${FMAX} músicas.`);return}festaSave();renderSongs()}
-function festaSortear(n=3){const pool=PREP.length?PREP.map((_,k)=>PI0+k):SONGS.map((_,i)=>i);for(let i=pool.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[pool[i],pool[j]]=[pool[j],pool[i]]}
+function festaSortear(n=3){const tr=turneTrancadas(),pool=PREP.length?PREP.map((_,k)=>PI0+k).filter(i=>!tr.has(i-PI0)):SONGS.map((_,i)=>i);for(let i=pool.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[pool[i],pool[j]]=[pool[j],pool[i]]}
  FESTA.list=pool.slice(0,Math.min(n,pool.length)).map(keyOfIdx);festaSave();renderSongs()}
 function renderFesta(){const b=$('#festabar'),ids=festaIds();$('#gosong').textContent=songIdx===CI?(CUSTOM?CUSTOM.song.title:'Sua música (escolha o arquivo)'):songIdx>=PI0&&!PREP[songIdx-PI0]?'':nomeOf(songIdx);$('#festaon').setAttribute('aria-pressed',String(FESTA.on));b.hidden=!FESTA.on;
  $('#start').textContent=FESTA.on&&ids.length?`Começar a festa (${ids.length} ${ids.length===1?'música':'músicas'})`:'Começar o show';if(!FESTA.on)return;
@@ -1449,6 +1460,7 @@ if(RECARQ)fetch('recordes.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).
 $('#nspd').value=String(NSPD);$('#nspd').onchange=e=>{NSPD=+e.target.value||1;try{localStorage.setItem('qe-velocidade',NSPD)}catch{}};
 $('#marc').checked=MARC;$('#marc').onchange=e=>{MARC=e.target.checked;try{localStorage.setItem('qe-marcador',MARC?'1':'0')}catch{}};
 // A música que já estava carregada foi aberta do outro jeito: solta e carrega de novo.
+$('#tlivre').checked=TLIVRE;$('#tlivre').onchange=e=>{TLIVRE=e.target.checked;try{localStorage.setItem('qe-turne-livre',TLIVRE?'1':'0')}catch{}renderSongs()};
 $('#somint').checked=SOMINT;$('#somint').onchange=e=>{SOMINT=e.target.checked;try{localStorage.setItem('qe-som-inteiro',SOMINT?'1':'0')}catch{}
  if(state!=='lobby')return;for(const q of PREP)if(q.data){if(C===q.data)C=null;largarMusica(q.data);q.data=null}
  renderSongs();if(songIdx>=PI0)loadPrep(songIdx-PI0)};

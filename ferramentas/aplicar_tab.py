@@ -153,7 +153,11 @@ def notas_tab(tab, faixa, pontos):
                 out[-1].fx |= efeito(b) & (BEND | VIBRATO | SLIDE)
                 ant = b
                 continue
-            n = Nota([S[i] + b["p"] / m["len"] * dur, min(b["n"]), d, i])
+            alt = [x for x in b["n"] if x is not None]
+            if not alt:          # abafada sem casa escrita (o "x" da tablatura): não tem altura, não vira nota
+                ant = b
+                continue
+            n = Nota([S[i] + b["p"] / m["len"] * dur, min(alt), d, i])
             n.fx = efeito(b, ant)
             n.pos, n.sg, n.alt = b.get("p0", b["p"]), m.get("sg"), tuple(b["n"])
             out.append(n)
@@ -441,6 +445,40 @@ def encaixar(notas, cand_t, cand_s):
     return np.array(achou)
 
 
+def baixo_noutra_faixa(pasta, fx, S, n_ms, comp, ok_m, estic, mudo=0.25, grave=0.3, perto=6):
+    """Compassos recusados em que a tablatura tem notas, a faixa do baixo está quase muda e o grave (40 a 300 Hz)
+    está na faixa da guitarra ou na dos outros instrumentos: o separador pôs o baixo lá (em Slow Ride, o slap do
+    segundo verso, de 140 a 147 s, foi para a guitarra, e o trecho ficava sem nota nenhuma). Sem ataque na faixa
+    do baixo para conferir, valem as notas escritas, no momento escrito. Só perto de um compasso aceito (até 6
+    compassos), para o alinhamento estar garantido."""
+    out = np.zeros(n_ms, bool)
+    tem = np.bincount(comp, minlength=n_ms)[:n_ms] > 0
+    cand = []
+    for m in range(n_ms):
+        if ok_m[m] or estic[m] or not tem[m] or not ok_m[max(0, m - perto):m + perto + 1].any():
+            continue
+        a, b = P.fr(max(0.0, S[m])), P.fr(max(0.0, S[m + 1]))
+        if b > a and float(fx.rms[a:b].mean()) < mudo * fx.ref:
+            cand.append((m, a, b))
+    if not cand:
+        return out
+    import scipy.signal as sg
+    sos = sg.butter(4, [40, 300], btype="band", fs=P.SR, output="sos")
+    banda = lambda y: librosa.feature.rms(y=sg.sosfiltfilt(sos, y), hop_length=P.HOP)[0]
+    ref = float(np.percentile(banda(fx.y), 95)) + 1e-9      # o grave do baixo quando ele toca forte
+    soma = None
+    for arq in ("guitarra.mp3", "resto.mp3"):
+        if (pasta / arq).exists():
+            e = banda(librosa.load(str(pasta / arq), sr=P.SR, mono=True)[0])
+            soma = e if soma is None else soma[:min(len(soma), len(e))] + e[:min(len(soma), len(e))]
+    if soma is None:
+        return out
+    for m, a, b in cand:
+        if b <= len(soma) and float(soma[a:b].mean()) >= grave * ref:
+            out[m] = True
+    return out
+
+
 def regular(notas, achou, folga=FOLGA, janela=1.0):
     """Tira o ritmo irregular do encaixe. O ataque achado no som fica até 50 ms (110 na segunda chance) do
     momento escrito, para um lado ou para o outro: em Slow Ride, 25% dos intervalos entre notas vizinhas saíam
@@ -533,6 +571,15 @@ def main():
     ft = np.array([t for i, t in enumerate(ft) if i == 0 or t - ft[i - 1] > 0.06])      # estalo e grave da mesma nota: um ataque só
     enc_t = np.array([n[4] for n in notas])
     explicado = np.array([len(enc_t) > 0 and np.min(np.abs(enc_t - t)) <= ECO for t in ft], bool)
+    # compasso esticado (a nossa gravação tem um trecho a mais ali, que a tablatura não tem): vale o automático
+    dm = np.diff(np.array(S[:n_ms + 1])) / np.array([m["len"] or 1.0 for m in tab["tracks"][faixa]["measures"]][:n_ms])   # segundos por semibreve
+    # comparado com os compassos em volta: um trecho inteiro mais lento é da música, não é esticado
+    estic = np.zeros(n_ms, bool)
+    estic[:len(dm)] = ~np.array([dm[k] <= 1.6 * np.median(dm[max(0, k - 6):k + 7]) for k in range(len(dm))], bool)
+    # os ataques de dentro de um compasso esticado não contam contra os vizinhos (fim de Slow Ride: um compasso
+    # esticado derrubava a conferência do ritmo de seis compassos bons em volta)
+    c_ft = np.clip(np.searchsorted(np.array(S[:n_ms + 1]), ft, side="right") - 1, 0, n_ms - 1) if len(ft) else np.zeros(0, int)
+    fora_estic = ~estic[c_ft] if len(ft) else np.zeros(0, bool)
     pelo_ritmo = 0
     for m in range(n_ms):
         j = (comp >= m - 4) & (comp <= m + 4)
@@ -540,13 +587,14 @@ def main():
             continue
         ok_m[m] = soa[j].mean() >= max(1.3 * acaso, 0.2)
         if not ok_m[m] and achou[j].mean() >= RITMO:
-            w = (ft >= S[max(0, m - 4)]) & (ft < S[min(n_ms, m + 5)])
-            ok_m[m] = w.sum() >= 4 and explicado[w].mean() >= RITMO
+            w = (ft >= S[max(0, m - 4)]) & (ft < S[min(n_ms, m + 5)]) & fora_estic
+            # menos de 4 ataques fortes no trecho (baixo corrido e sem acento, fim de Slow Ride): não há o que
+            # conferir no segundo sentido, e valem as notas escritas que acharam ataque
+            ok_m[m] = w.sum() < 4 or explicado[w].mean() >= RITMO
             pelo_ritmo += int(ok_m[m])
-    # compasso esticado (a nossa gravação tem um trecho a mais ali, que a tablatura não tem): vale o automático
-    dm = np.diff(np.array(S[:n_ms + 1])) / np.array([m["len"] or 1.0 for m in tab["tracks"][faixa]["measures"]][:n_ms])   # segundos por semibreve
-    # comparado com os compassos em volta: um trecho inteiro mais lento é da música, não é esticado
-    ok_m[:len(dm)] &= np.array([dm[k] <= 1.6 * np.median(dm[max(0, k - 6):k + 7]) for k in range(len(dm))], bool)
+    ok_m &= ~estic
+    noutra = baixo_noutra_faixa(pasta, fx, S, n_ms, comp, ok_m, estic)
+    ok_m |= noutra
     usa = ok_m[comp]
     ini = {m: s for m, s in enumerate(S)}
     auto = J["notas"][1]
@@ -561,7 +609,8 @@ def main():
     c_de = lambda x: min(n_ms - 1, max(0, bisect.bisect_right(S, x) - 1))
     em_tab = np.array([ok_m[c_de(x)] and cheio[c_de(x)] for x in at], bool)
     sob = at[sobrava & em_tab]
-    print(f"  compassos em que a tablatura vale: {ok_m.sum()} de {n_ms} ({pelo_ritmo} deles pelo ritmo, sem a altura confirmada)")
+    print(f"  compassos em que a tablatura vale: {ok_m.sum()} de {n_ms} ({pelo_ritmo} deles pelo ritmo, sem a altura confirmada; "
+          f"{int(noutra.sum())} com o baixo em outra faixa do som)")
     print(f"  baixo automático: {len(auto)} notas; faltavam {faltava.sum()} das {usa.sum()} da tablatura "
           f"({100 * faltava.mean():.0f}%); sobravam {len(sob)} que não estão na tablatura, "
           f"{int(perto(sob, kick).sum()) if len(sob) else 0} delas em cima de um bumbo")

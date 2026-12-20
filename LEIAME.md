@@ -151,6 +151,14 @@ Com duas pessoas ou mais, cada uma pode sair com uma faixa (no máximo uma por p
 
 Cada faixa só sai para quem foi de fato o melhor do palco naquele critério, sozinho na frente; ela não desce para o segundo colocado. Quem ganha mais de uma fica com a de maior folga.
 
+### Capa do álbum na lista
+
+O cartão de cada música mostra a capa, à esquerda. A imagem é a capa que o DOWNloader já embute no MP3 ao baixar; ela é cortada em quadrado e guardada pequena em `musicas/<pasta>/capa.jpg` (uns 10 KB cada). Nada é baixado da internet para isso.
+
+- **Música nova:** o preparo tira a capa sozinho.
+- **Música que já existia:** `.venv/bin/python ferramentas/capas.py` tira a capa de todas as que ainda não têm (com `--refazer`, de todas).
+- **Sem capa:** música cujo MP3 original não está mais em `MP3/` ou `entrada/` fica com o cartão como antes. Para pôr uma capa à mão, salve uma imagem quadrada como `capa.jpg` na pasta da música e rode a ferramenta.
+
 ### Salvar o colega (Banda)
 
 Na Banda, com duas pessoas ou mais, soltar um poder também socorre quem está mal:

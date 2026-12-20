@@ -112,6 +112,8 @@ h2{font:400 34px/1.1 'New Rocker',Impact,serif;margin:56px 0 16px;background:var
  border:0;background:linear-gradient(#17181c,#0f1013);box-shadow:inset 0 0 0 1px #2c2f36,inset 0 1px 0 #3d414a;color:var(--ivory);cursor:pointer;font:inherit}
 .song::before{content:"";grid-row:span 2;width:12px;height:12px;border-radius:50%;background:#2a1a12;box-shadow:0 0 0 2px #4a4f58}
 .song:hover{background:linear-gradient(#1f2126,#141518)}
+/* capa do álbum (musicas/<pasta>/capa.jpg, de ferramentas/capas.py): à esquerda do cartão, sem mexer nas outras colunas */
+.song:has(.capa){padding-left:84px}.song .capa{position:absolute;left:14px;top:12px;width:56px;height:56px;border-radius:5px;object-fit:cover;box-shadow:0 0 0 1px #3d414a,0 2px 6px rgba(0,0,0,.5)}.song[disabled] .capa{filter:grayscale(1) brightness(.5)}
 .song[aria-pressed=true]{background:linear-gradient(90deg,rgba(255,106,19,.28),rgba(255,106,19,.05) 60%),linear-gradient(#1c1d22,#111215);box-shadow:inset 3px 0 0 var(--tung2),inset 0 0 0 1px rgba(255,140,60,.55)}
 .song[aria-pressed=true]::before{background:radial-gradient(circle at 40% 35%,#fff,var(--tung) 45%,var(--tung2));box-shadow:0 0 0 2px #c9ced7,0 0 12px 3px rgba(255,120,30,.8)}
 .song.mine{box-shadow:inset 0 0 0 1px #2c2f36,inset 0 0 0 2px transparent;outline:1px dashed #4a4f58;outline-offset:-4px}
@@ -1342,7 +1344,7 @@ function ordenar(lista,ord,fav,rec){const A=m=>norm(m.artista||m.nome||m.titulo)
  return lista.map((m,k)=>k).sort((x,y)=>(fav.has(lista[y].pasta)-fav.has(lista[x].pasta))||cmp(lista[x],lista[y]))}
 let VISTA='todas';try{if(localStorage.getItem('qe-vista')==='turne')VISTA='turne'}catch{}
 function prepCard(k,selo,lock){const pr=PREP[k],m=pr.m;
- return`<button class="song" data-s="${PI0+k}" aria-pressed="${songIdx===PI0+k}"${lock?' disabled':''}>${fBadge(m.pasta)}<b>${prepName(m)}</b><span>${lock?(typeof lock==='string'?lock:'Trancada'):pr.st?esc(pr.st):prepLine(m)}</span>${insIcons(m.semTeclado,m.origem==='parte'?m.daTab:null,m.voz,m.inst)}${recLine(m.pasta)}${selo?`<i class="selo">${selo}</i>`:''}${favBtn(m.pasta)}</button>`}
+ return`<button class="song" data-s="${PI0+k}" aria-pressed="${songIdx===PI0+k}"${lock?' disabled':''}>${m.capa?`<img class="capa" alt="" loading="lazy" decoding="async" width="56" height="56" src="musicas/${encodeURIComponent(m.pasta)}/capa.jpg" onerror="this.remove()">`:''}${fBadge(m.pasta)}<b>${prepName(m)}</b><span>${lock?(typeof lock==='string'?lock:'Trancada'):pr.st?esc(pr.st):prepLine(m)}</span>${insIcons(m.semTeclado,m.origem==='parte'?m.daTab:null,m.voz,m.inst)}${recLine(m.pasta)}${selo?`<i class="selo">${selo}</i>`:''}${favBtn(m.pasta)}</button>`}
 function renderTurne(){const T=turne(PREP.map(pr=>pr.m),REC),feitas=T.filter(c=>c.completa).length;
  // casa fechada: a anterior ainda não está completa. O bis de uma casa aberta fica trancado até 3 das outras terem 3 estrelas.
  const casa=(c,k)=>{const fech=!c.aberta&&!TLIVRE,falta=c.precisa-c.feitas,bisLock=fech?'Trancada':!c.bisLivre&&!TLIVRE?`Trancada: falta${falta>1?'m':''} ${falta} com 3 estrelas`:'';

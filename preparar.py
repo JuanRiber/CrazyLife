@@ -968,6 +968,11 @@ def preparar(arq):
         pasta.mkdir(parents=True)
         for k in INSTRUMENTOS:
             mp3([sep / f"{stem[k]}.wav"], pasta / FAIXA[k])
+    try:      # capa do cartão da música, tirada de dentro do MP3 (ferramentas/capas.py); sem capa, o cartão fica como antes
+        import capas
+        capas.tirar(arq, pasta)
+    except Exception as e:
+        print(f"  Obs.: não consegui tirar a capa ({e}).")
     fontes = {"guitarra": "guitar" if "gtr" in instrumentos else "nenhuma", "teclado": "piano" if "keys" in instrumentos else "nenhum"}
     salvar(pasta, nome, dur, bpm, batidas, posicoes, notas, fontes, instrumentos, [FAIXA[k] for k in INSTRUMENTOS])
 

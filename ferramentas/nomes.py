@@ -61,6 +61,11 @@ def completar(item, nomes=None):
             item["estilo"] = info["estilo"]
         else:
             item.pop("estilo", None)
+        # capa tirada do MP3 original (ferramentas/capas.py): o cartão da música mostra a imagem
+        if (MUSICAS / item["pasta"] / "capa.jpg").exists():
+            item["capa"] = True
+        else:
+            item.pop("capa", None)
         # solos marcados pela tablatura (ferramentas/solos.py): a lista mostra "Solo"
         if info.get("solos"):
             item["solos"] = len(info["solos"])

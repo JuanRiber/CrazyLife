@@ -354,7 +354,7 @@ def main():
                 j = int(np.argmin(np.abs(tt - n[0])))
                 if abs(tt[j] - n[0]) <= 0.07 and ok_m[compasso_de(n[0])]:
                     alturas[k] = da_tab[j]["p"]
-            if voz and da_tab:
+            if da_tab:
                 # Voz escrita: cada sílaba da tablatura vira nota, levada ao ataque no som da voz (como a guitarra
                 # e o baixo). Só onde as notas escritas acham o som; no resto fica a voz achada pelo som.
                 ng = [[d["t"], d["p"], d["d"], d["m"]] for d in da_tab]
@@ -363,6 +363,8 @@ def main():
                 tv = P.no_ataque(fxv.y, tv, 80, 8000)
                 cand = sorted(list(zip(tv, sv)) + [(n[0], max(0.5, min(1.5, n[3]))) for n in auto])
                 ach = A.encaixar(ng, np.array([c[0] for c in cand]), np.array([c[1] for c in cand]))
+                mudou_r, dp0, dp1 = A.regular(ng, ach)      # ritmo regular, como no baixo e na guitarra
+                print(f"    ritmo: {mudou_r} notas trazidas para até {A.FOLGA * 1000:.0f} ms do escrito; intervalo entre vizinhas (tocado - escrito) de {dp0:.0f} para {dp1:.0f} ms de desvio-padrão")
                 cv = np.array([d["m"] for d in da_tab])
                 ok_v = np.zeros(n_ms, bool)
                 for m in range(n_ms):
@@ -371,12 +373,22 @@ def main():
                 tem = np.bincount(cv, minlength=n_ms)
                 cheio = np.array([tem[max(0, m - 1):m + 2].sum() > 0 for m in range(n_ms)])
                 usa = [ok_v[d["m"]] for d in da_tab]
-                print(f"    voz escrita: {100 * ach.mean():.0f}% das notas acharam o som da voz; vale em {ok_v.sum()} de {n_ms} compassos")
+                dentro = sum(1 for n in auto if ok_v[compasso_de(n[0])] and cheio[compasso_de(n[0])])
+                # o automático contra a tablatura, só onde ela vale e achou o som (acerta: nota do automático que
+                # a tablatura tem; acha: nota da tablatura que o automático tem), a 50 ms
+                vt = np.array(sorted(n[4] for n, u, a_ in zip(ng, usa, ach) if u and a_))
+                at_ = np.array(sorted(n[0] for n in auto if ok_v[compasso_de(n[0])] and cheio[compasso_de(n[0])]))
+                casa = sum(1 for x in at_ if len(vt) and np.min(np.abs(vt - x)) <= 0.05)
+                acha = sum(1 for x in vt if len(at_) and np.min(np.abs(at_ - x)) <= 0.05)
+                print(f"    {'voz escrita' if voz else 'teclado escrito'}: {100 * ach.mean():.0f}% das notas acharam o som; vale em {ok_v.sum()} de {n_ms} compassos (pelo baixo {int(ok_m.sum())}); "
+                      f"ali a tablatura tem {sum(usa)} notas e o automático {dentro} (acerta {100 * casa / max(1, len(at_)):.0f}%, acha {100 * acha / max(1, len(vt)):.0f}%)")
                 if ok_v.mean() >= 0.5 and sum(usa) >= 0.3 * len(auto):
                     novas = []
                     for d, n, u in zip(da_tab, ng, usa):
                         if u:
-                            novas.append(([round(n[4], 3), 0, 1, round(n[5], 3), -1, 0.0], d))
+                            # no teclado de verdade, duas notas escritas ou mais no mesmo tempo são acorde (a pista
+                            # do acorde é escolhida depois, em pistas_som.teclado)
+                            novas.append(([round(n[4], 3), 0, 1, round(n[5], 3), 0 if not voz and len(set(d["alt"])) >= 2 else -1, 0.0], d))
                     fica = [n for n in auto if not (ok_v[compasso_de(n[0])] and cheio[compasso_de(n[0])])]
                     todas = sorted([(list(n), None) for n in fica] + novas, key=lambda x: x[0][0])
                     limpa = []
@@ -388,9 +400,11 @@ def main():
                     alturas = {k: d["p"] for k, (_, d) in enumerate(limpa) if d}
                     nv_fixo = {k: T.nivel_tab(d["pos"], d["sg"], d["seg"]) for k, (_, d) in enumerate(limpa) if d}
                     d_fixo = {k: d["d"] for k, (_, d) in enumerate(limpa) if d}
-                    print(f"    voz: {len(novas)} notas da tablatura, {len(fica)} do automático (onde a voz escrita não vale)")
+                    print(f"    {'voz' if voz else 'teclado'}: {len(novas)} notas da tablatura, {len(fica)} do automático (onde a tablatura não vale)")
+                    feito["teclado_trechos"] = [[round(max(0.0, Sal[m]), 2), round(Sal[m + 1], 2)] for m in range(n_ms) if ok_v[m] and cheio[m]]
                 else:
-                    print("    voz escrita não bate bem com a gravação: ficam as notas achadas no som, com a altura escrita onde houver.")
+                    feito.pop("teclado_trechos", None)
+                    print(f"    {'a voz escrita' if voz else 'o teclado escrito'} não bate bem com a gravação: ficam as notas achadas no som, com a altura escrita onde houver.")
             J["notas"][2] = auto
             if PS.teclado(pasta, J, medir, compasso=compasso_de, alturas=alturas, voz=voz, niveis=nv_fixo, caudas=d_fixo):
                 feito["voz_pistas" if voz else "teclado_pistas"] = tab.get("fonte", "")
@@ -554,7 +568,7 @@ def main():
         sys.path.insert(0, str(AQUI / "ferramentas"))
         import nomes
         nomes.atualizar()   # o selo de origem das notas, no lista.json
-        if so in (None, "guitarra"):      # a guitarra regravada sai sem os campos do estilo clássico: refaz
+        if so in (None, "guitarra", "teclado"):      # guitarra e teclado regravados saem sem os campos do estilo clássico: refaz
             import depois_classico
             depois_classico.refazer(nome)
 
